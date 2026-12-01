@@ -42,7 +42,7 @@
 - **운영 적용 순서(총괄)**: **마이그레이션을 반드시 먼저** → instagram-sync 함수 배포 → 사이트. 거꾸로 하면 instagram_posts 기록(성공 기록과 오류 기록 모두 kind 'nextmatch')이 제약에 막혀 행이 아예 남지 않고(관리자 › 인스타 자동 반영에 안 보임), 포스팅은 이미 올라가 다음 실행부터 knownCodes 로 건너뛰어 다시 처리되지 않는다 — 그 NEXT 게시물은 관리자 › 경기에서 손으로 넣어야 한다. 지금 운영에 있는 Df1I2_DPhnn(11-17, 2R 용인지솔FS)은 이미 지난 경기라 다시 처리할 필요 없음.
 
 ## D-101 | 2026-11-20 | 구단 유튜브 '덴포스 DENFORCE SPORTS' 롱폼 → 구단영상 자동 반영 (C9 1부: 동기화 + 가로/세로 구분)
-- **상태**: 채택, 운영 적용 (2026-11-20 총괄 — 마이그레이션 → 사이트 b82acb2 → 함수 club-video-sync v1(7bf9fd8) → 수동 호출 1번(EP.01 넣음, 신세계 안 넣음) → cron 'club-video-sync' 47 */3. FIGMA_SYNC 기록)
+- **상태**: 채택, 운영 적용 (2026-11-20 총괄 — 마이그레이션 → 사이트 b82acb2 → 함수 club-video-sync v1(7bf9fd8) → 수동 호출 1번(EP.01 넣음, 신세계 안 넣음) → cron 'club-video-sync' 47 */3. FIGMA_SYNC 기록). 2026-12-01 주기 3시간 → 1시간(소유자 "1시간 간격으로 바꿔줘", 마이그레이션 20261201100000_club_video_sync_cron_hourly, '47 * * * *', 같은 예약 jobid 5 의 주기만 바뀜). 함수 index.ts 머리 주석의 '3시간마다'는 다음 함수 배포 때 고친다(배포본과 저장소를 같게 두려고 이번엔 코드 안 건드림)
 - **규칙(소유자)**: 채널 UC_834SREJnoVt5QTTqL-fuw 의 롱폼만(쇼츠 제외), 제목에 '은평'이 든 영상만. 예: 'EP.01 새로운 시작 | … 서울은평 덴포스 vs 노원제너FS'(iz7zWU3TrvA) 넣음, 'DENFORCE × 신세계 | DESIGN YOUR GROUND'(-sygnpfOfYU) 뺌. 누르면 유튜브 원본 새 창(D-074).
 - **결정**: 새 서버 함수 club-video-sync (plan.ts 순수 + index.ts I/O), 3시간마다(매시 47분) pg_cron. 키는 kfl-video-sync 와 같은 함수 비밀값 GOOGLE_DRIVE_API_KEY(YouTube Data API v3), 없으면 상태만.
   - 목록: 롱폼 전용 재생목록 UULF…(웹 확인: 롱폼 2개). Data API 가 받지 않으면(404/playlistNotFound) 업로드 전체 UU… + https://www.youtube.com/shorts/<id> HEAD(리다이렉트 안 따라감: 쇼츠 200, 롱폼 303 — 2026-11-20 직접 확인)로 거른다. 길이로 거르지 않음.
