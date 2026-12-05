@@ -27,6 +27,20 @@
 
 <!-- 최신 항목을 위에 추가. 심각도 '높음'은 발견 즉시 소유자에게 별도 보고 -->
 
+## I-076 | 2026-12-05 | NEXT MATCH 머리말 꾸밈에 키캡/ZWJ 이모지가 붙으면 'nextmatch' 로 못 알아봄
+- **상태**: 열림 (총괄 검토 2026-12-05, C11 범위 밖이라 기록만)
+- **심각도**: 낮음
+- **증상/내용**: classifyPost 의 NEXT MATCH 정규식 꾸밈 칸이 [그림 이모지, 이체 선택자, 문장 부호, 공백]뿐이라 'NEXT MATCH 🏃‍♂️'(ZWJ), 키캡 숫자, 피부색, 국기가 붙은 첫 줄은 'other'(포스팅만)로 처리되고 메모도 없다. 선발 라인업 정규식은 D-103 검토에서 고쳤다. 지금까지 구단 실제 NEXT MATCH 글은 '🔵⚪️' 만 써서 문제없었다.
+- **위치**: supabase/functions/instagram-sync/embed.ts classifyPost (NEXT MATCH 줄)
+- **해결 방향**: 선발 라인업 줄과 같은 꾸밈 칸(\p{Emoji_Modifier}\p{Regional_Indicator}\p{M}\p{Cf} 추가) + 테스트.
+
+## I-075 | 2026-12-05 | GitHub 올리기(push)가 403 으로 막혀 사이트 배포를 못 함
+- **상태**: 열림
+- **심각도**: 중간
+- **증상/내용**: 2026-12-01 부터 이 세션과 디자인 세션 모두 `git push` 가 403 (읽기 ls-remote 는 됨). Vercel 배포는 GitHub 커밋에서 빌드하므로 C11-1 사이트 쪽(선발 라인업 팝업, 관리자 경기 칸, '지금 동기화' 버튼)과 D-101 1시간 기록 커밋이 운영에 못 나감. DB 마이그레이션과 Supabase 서버 함수는 MCP 로 바로 반영돼 영향 없음.
+- **임시방편**: 커밋은 세션 안에 보관 (claude/tender-keller-fd45tu, 디자인 claude/figma-sync-design 7e26646).
+- **해결 방향**: 소유자가 https://claude.ai/connect-github 에서 GitHub 다시 연결 → push → Vercel 배포.
+
 ## I-074 | 2026-11-20 | 경기 하이라이트 넘김 줄(휴대폰)에서 키보드 초점 링 위아래가 잘림
 - **상태**: 열림 (총괄 검토 2026-11-20, C9 범위 밖이라 기록만)
 - **심각도**: 낮음
