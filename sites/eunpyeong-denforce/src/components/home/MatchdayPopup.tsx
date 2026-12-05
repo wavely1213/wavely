@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { activePoster, hideKey, kstDay, msUntilPosterChange, shouldShowPoster, type ActivePoster, type PosterWindow } from "@/lib/matchday";
 import styles from "./MatchdayPopup.module.css";
 
-const KIND_LABEL = { next: "NEXT MATCH", matchday: "MATCH DAY", fulltime: "FULL TIME" } as const;
+/** 대화 상자 이름, 포스터 설명 앞머리 — 선발 라인업은 '포스터'를 붙이지 않는다 (D-103) */
+const KIND_NAME = { next: "NEXT MATCH 포스터", matchday: "MATCH DAY 포스터", lineup: "선발 라인업", fulltime: "FULL TIME 포스터" } as const;
 /** 포스터를 받기 전 기본 비율 (1R MATCH DAY 3:4). 받으면 그림의 원래 비율로 바뀐다 */
 const DEFAULT_RATIO = 3 / 4;
 
@@ -13,14 +14,14 @@ function altOf(a: ActivePoster): string {
   const d = new Date(Date.parse(a.window.kickoff) + 9 * 3600_000);
   const day = "일월화수목금토"[d.getUTCDay()];
   const time = d.toISOString().slice(11, 16);
-  return `${KIND_LABEL[a.kind]} 포스터, ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${day}) ${time} ${a.window.opponent} ${a.window.isHome ? "홈" : "원정"}`;
+  return `${KIND_NAME[a.kind]}, ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${day}) ${time} ${a.window.opponent} ${a.window.isHome ? "홈" : "원정"}`;
 }
 
 /**
- * 매치데이 포스터 팝업 (D-096, NEXT MATCH D-102) — 홈을 열면 맨 앞(<dialog> showModal)에 뜬다. 모양은 소유자 확정 P3 '포스터만 크게'(피그마 297:29767 등),
+ * 매치데이 포스터 팝업 (D-096, NEXT MATCH D-102, 선발 라인업 D-103) — 홈을 열면 맨 앞(<dialog> showModal)에 뜬다. 모양은 소유자 확정 P3 '포스터만 크게'(피그마 297:29767 등),
  * 운영 임시판(85e57d4, c97fbd3)과 같다: X 없이 아래 줄 [오늘 하루 보지 않기 | 닫기], 휴대폰 가운데 / 721 이상 오른쪽 아래 폭 360.
  * 포스터를 누르면 그 경기 인스타 게시물(새 창, 주소가 있을 때). 열 때 초점은 대화 상자 자체(버튼 테두리가 저절로 보이지 않게).
- * MATCH DAY / FULL TIME 둘 다 같은 틀에 이미지 한 장, 비율은 그림의 원래 비율. 시각은 브라우저에서 잰다(캐시 때문).
+ * 종류(NEXT MATCH / MATCH DAY / 선발 라인업 / FULL TIME)마다 같은 틀에 이미지 한 장, 비율은 그림의 원래 비율. 시각은 브라우저에서 잰다(캐시 때문).
  * 경계(0시, 킥오프 + 4시간, 다음 날 0시)에 다시 재서 MATCH DAY → FULL TIME 으로 바뀐다. '오늘 하루 보지 않기'는 종류별.
  * 저장소(localStorage)가 막혀 있어도 동작한다(그때는 '오늘 하루 보지 않기'가 이번 열람에만 적용).
  */
@@ -83,7 +84,9 @@ export function MatchdayPopup({ windows }: { windows: PosterWindow[] }) {
   };
 
   const ratio = shown && loaded?.src === shown.image ? loaded.ratio : DEFAULT_RATIO;
-  const link = shown ? { next: shown.window.nextPost, matchday: shown.window.matchdayPost, fulltime: shown.window.fulltimePost }[shown.kind] : null;
+  const link = shown
+    ? { next: shown.window.nextPost, matchday: shown.window.matchdayPost, lineup: shown.window.lineupPost, fulltime: shown.window.fulltimePost }[shown.kind]
+    : null;
   const poster = shown && (
     // eslint-disable-next-line @next/next/no-img-element -- 이미지 최적화 끔(원본 그대로, D-073)
     <img
@@ -107,7 +110,7 @@ export function MatchdayPopup({ windows }: { windows: PosterWindow[] }) {
       className={styles.dialog}
       // 폭 계산에 쓰는 포스터 비율 (CSS --poster-ratio)
       style={{ "--poster-ratio": String(ratio) } as CSSProperties}
-      aria-label={shown ? `${KIND_LABEL[shown.kind]} 포스터` : "매치데이 포스터"}
+      aria-label={shown ? KIND_NAME[shown.kind] : "매치데이 포스터"}
       tabIndex={-1}
       // 바깥(덮개)을 누르면 닫기 — 대화 상자 자체가 눌렸을 때만(안쪽 내용 클릭은 제외)
       onClick={(e) => {

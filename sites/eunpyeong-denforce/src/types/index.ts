@@ -82,6 +82,10 @@ export type Match = {
   nextPoster?: string | null;
   /** NEXT MATCH 포스터를 누르면 갈 인스타 게시물 */
   nextPost?: string | null;
+  /** 선발 라인업 (https, 인스타 STARTING V 글) — 경기 날 올라오면 경기 끝까지 MATCH DAY 대신 홈 팝업 (D-103) */
+  lineupPoster?: string | null;
+  /** 선발 라인업을 누르면 갈 인스타 게시물 */
+  lineupPost?: string | null;
 };
 
 export type StandingRow = {

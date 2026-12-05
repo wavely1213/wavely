@@ -27,6 +27,23 @@ test("toMatch: 영상 주소/득점자 필드명 변환, 마이그레이션 전 
   assert.equal(old.scorers, null);
 });
 
+test("toMatch: 선발 라인업 포스터/게시물 필드명 변환 (D-103), 마이그레이션 전 DB(열 없음)는 null", () => {
+  const base = { id: "1", competition: "FK", round: "4R", kickoff: "2026-12-05T05:00:00+00:00", venue: "v", is_home: true, opponent: "화성FS", status: "scheduled" as const, score_us: null, score_them: null, highlight_url: null, replay_url: null, scorers: null };
+  const m = toMatch({
+    ...base,
+    lineup_poster_url: "https://x.supabase.co/storage/v1/object/public/media/matchday/lineup-ig-DgjX32YJnWf.jpg",
+    lineup_post_url: "https://www.instagram.com/p/DgjX32YJnWf/",
+  });
+  assert.equal(m.lineupPoster, "https://x.supabase.co/storage/v1/object/public/media/matchday/lineup-ig-DgjX32YJnWf.jpg");
+  assert.equal(m.lineupPost, "https://www.instagram.com/p/DgjX32YJnWf/");
+  // NEXT MATCH 칸과 섞이지 않는다
+  assert.equal(m.nextPoster, null);
+  assert.equal(m.nextPost, null);
+  const old = toMatch(base);
+  assert.equal(old.lineupPoster, null);
+  assert.equal(old.lineupPost, null);
+});
+
 test("toPlayer: 통계 묶음/사진 필드명 변환", () => {
   const p = toPlayer({ id: "u", slug: "no-10", number: 10, name: "선수", position: "ALA", photo_url: "x.webp", birth: null, height_cm: 175, apps: 3, goals: 2, assists: 1, is_active: true });
   assert.equal(p.photo, "x.webp");

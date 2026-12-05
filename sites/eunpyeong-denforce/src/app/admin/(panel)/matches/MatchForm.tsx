@@ -120,6 +120,24 @@ export function MatchForm({
           currentUrl={initial?.fulltime_poster_url}
         />
       </Row>
+      {/* D-103: 선발 라인업 — 경기 날 인스타 STARTING V 글이 올라오면 빈 칸에 자동으로 들어온다. 경기 끝까지 MATCH DAY 대신 홈 팝업(FULL TIME 이 먼저) */}
+      <Row>
+        <ImageField
+          name="lineup_poster"
+          label="선발 라인업 포스터"
+          hint="경기 날 올라오면 경기 끝까지 MATCH DAY 대신 홈 팝업(FULL TIME 이 먼저). 인스타 STARTING V 글이 올라오면 빈 칸에 자동으로 들어옵니다. 지우면 자동으로 다시 채우지 않습니다"
+          currentUrl={initial?.lineup_poster_url}
+        />
+        <TextField
+          name="lineup_post_url"
+          label="선발 라인업 게시물"
+          type="url"
+          maxLength={500}
+          placeholder="https://www.instagram.com/p/…"
+          hint="선발 라인업을 누르면 갈 인스타 게시물 (새 창). 인스타 STARTING V 글이 올라오면 빈 칸에 자동으로 들어옵니다. 지우면 자동으로 다시 채우지 않습니다"
+          defaultValue={initial?.lineup_post_url}
+        />
+      </Row>
       {/* D-102: NEXT MATCH — 포스터가 생긴 때부터 경기 전날 23:59 까지 홈 팝업. 인스타 NEXT MATCH 글이 올라오면 빈 칸에 자동으로 들어온다 */}
       <Row>
         <ImageField
@@ -144,6 +162,7 @@ export function MatchForm({
       <input type="hidden" name="matchday_post_url_initial" value={initial?.matchday_post_url ?? ""} />
       <input type="hidden" name="fulltime_post_url_initial" value={initial?.fulltime_post_url ?? ""} />
       <input type="hidden" name="next_post_url_initial" value={initial?.next_post_url ?? ""} />
+      <input type="hidden" name="lineup_post_url_initial" value={initial?.lineup_post_url ?? ""} />
       <Row>
         <TextField
           name="matchday_post_url"

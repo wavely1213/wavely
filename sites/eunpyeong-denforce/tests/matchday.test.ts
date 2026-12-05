@@ -292,3 +292,63 @@ test("MATCH DAY / FULL TIME 은 포스터 없는 경기 창이 섞여도 그대�
   assert.equal(at([m(), plain], "2026-11-21T10:00:00+09:00"), "m1:matchday");
   assert.equal(at([m(), plain], "2026-11-28T10:00:00+09:00"), null);
 });
+
+// ── 선발 라인업 (D-103) — 4R 2026-12-05 14:00 화성FS 홈, 인스타 STARTING V 13:02 ──
+const LU = "https://x.supabase.co/storage/v1/object/public/media/matchday/lineup-ig-DgjX32YJnWf.jpg";
+const LU_POST = "https://www.instagram.com/p/DgjX32YJnWf/";
+const r4 = (over: Partial<Match> = {}) =>
+  m({ id: "r4", round: "4R", kickoff: "2026-12-05T14:00:00+09:00", opponent: "화성FS", isHome: true, lineupPoster: LU, lineupPost: LU_POST, ...over });
+
+test("선발 라인업: 경기 날 올라오면 MATCH DAY 대신, 경기 날 0시 전에는 없음", () => {
+  assert.equal(at([r4({ lineupPoster: null })], "2026-12-05T13:00:00+09:00"), "r4:matchday");
+  assert.equal(at([r4()], "2026-12-05T13:03:00+09:00"), "r4:lineup");
+  assert.equal(at([r4()], "2026-12-05T00:00:00+09:00"), "r4:lineup");
+  assert.equal(at([r4()], "2026-12-04T23:59:59+09:00"), null);
+  // 링크와 그림
+  const a = activePoster(posterWindows([r4()]), t("2026-12-05T13:03:00+09:00"));
+  assert.equal(a?.image, LU);
+  assert.equal(a?.window.lineupPost, LU_POST);
+});
+
+test("선발 라인업: FULL TIME 이 먼저, 종료 입력/킥오프 + 4시간 뒤에는 내려간다", () => {
+  assert.equal(at([r4({ fulltimePoster: FT })], "2026-12-05T15:00:00+09:00"), "r4:fulltime");
+  assert.equal(at([r4({ ...done, fulltimePoster: FT })], "2026-12-05T16:00:00+09:00"), "r4:fulltime");
+  assert.equal(at([r4(done)], "2026-12-05T16:00:00+09:00"), null);
+  assert.equal(at([r4()], "2026-12-05T17:59:59+09:00"), "r4:lineup");
+  assert.equal(at([r4()], "2026-12-05T18:00:00+09:00"), null);
+  // 경계는 그대로 (킥오프 + 4시간에 다시 잰다)
+  assert.equal(msUntilPosterChange(posterWindows([r4()]), t("2026-12-05T17:00:00+09:00")), 3_600_000);
+});
+
+test("선발 라인업: MATCH DAY 포스터 없이 라인업만 있어도 뜬다, hasPoster", () => {
+  const only = r4({ matchdayPoster: null });
+  assert.equal(at([only], "2026-12-05T13:03:00+09:00"), "r4:lineup");
+  assert.equal(hasPoster(posterWindow(only)!), true);
+  assert.equal(posterWindows([only]).some(hasPoster), true);
+});
+
+test("선발 라인업: '오늘 하루 보지 않기'는 MATCH DAY 와 따로 — MATCH DAY 를 닫아도 라인업은 뜬다", () => {
+  assert.equal(hideKey("r4", "lineup"), "matchday-popup-hide:r4:lineup");
+  assert.notEqual(hideKey("r4", "lineup"), hideKey("r4", "matchday"));
+  assert.notEqual(hideKey("r4", "lineup"), hideKey("r4", "fulltime"));
+  const now = t("2026-12-05T13:03:00+09:00");
+  const stored = new Map([[hideKey("r4", "matchday"), "2026-12-05"]]);
+  const a = activePoster(posterWindows([r4()]), now)!;
+  assert.equal(shouldShowPoster(stored.get(hideKey(a.window.matchId, a.kind)) ?? null, now), true);
+});
+
+test("선발 라인업: https 가 아닌 그림, 인스타그램이 아닌 링크는 무시", () => {
+  const bad = r4({ lineupPoster: "http://x/a.jpg" });
+  assert.equal(posterWindow(bad)!.lineup, null);
+  assert.equal(at([bad], "2026-12-05T13:03:00+09:00"), "r4:matchday");
+  assert.equal(posterWindow(r4({ lineupPost: "https://evil.example/p" }))!.lineupPost, null);
+});
+
+test("선발 라인업: NEXT MATCH 는 그대로 — 경기 날 전까지 NEXT, 경기 날은 다음 경기 NEXT 없음, 다음 날부터", () => {
+  const today = r4({ nextPoster: NX });
+  const r5 = m({ id: "r5", kickoff: "2026-12-12T14:00:00+09:00", matchdayPoster: null, nextPoster: NX });
+  assert.equal(at([today, r5], "2026-12-04T23:59:59+09:00"), "r4:next");
+  assert.equal(at([today, r5], "2026-12-05T13:03:00+09:00"), "r4:lineup");
+  assert.equal(at([today, r5], "2026-12-05T20:00:00+09:00"), null);
+  assert.equal(at([today, r5], "2026-12-06T00:00:00+09:00"), "r5:next");
+});
