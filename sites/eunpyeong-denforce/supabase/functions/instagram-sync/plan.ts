@@ -593,6 +593,15 @@ export function matchdayNews(post: IgPost, m: MatchLite, imageUrl: string | null
   return { category: "news", title: cut(title, 120), date: kstDate(post.takenAt), summary: cut(summary, 300), body, images: imageUrl ? [imageUrl] : [], thumbnail_url: null, video_url: null, published: true };
 }
 
+/**
+ * 같은 경기 기사 확인 날짜 범위 (서울 'YYYY-MM-DD', 양끝 포함) — 경기 전날 ~ 경기 8일 뒤.
+ * 제목에 시즌/날짜가 없는 기사(선발 라인업, 사진, 점수 없는 결과)가 다른 시즌 같은 라운드·상대 기사와 겹쳐 빠지지 않게 (D-103 검토)
+ */
+export function sameMatchNewsRange(kickoff: string): { from: string; to: string } {
+  const k = Date.parse(kickoff) / 1000;
+  return { from: kstDate(k - 86_400), to: kstDate(k + 8 * 86_400) };
+}
+
 /** 선발 라인업 → 구단뉴스 '[4R] 화성FS전 선발 라인업' (D-103). 요약/본문은 매치데이 기사와 같은 모양, withCaption 도 같다 */
 export function lineupNews(post: IgPost, m: MatchLite, imageUrl: string | null, withCaption = true): NewsDraft {
   const when = matchWhen(m.kickoff);

@@ -23,6 +23,7 @@ import {
   postLinkTarget,
   resultNews,
   resultTitles,
+  sameMatchNewsRange,
   planResult,
   planWelcome,
   positionLabel,
@@ -254,9 +255,14 @@ async function apply(db: Db, post: IgPost, roster: RosterPlayer[], matches: Matc
             : type === "result"
               ? resultNews(post, m, url, date, withCaption)
               : photoNews(post, m, [url], withCaption);
-      // 같은 경기 두 번째 글(다시 올린 글, FULL TIME 뒤 경기결과 글 등) — 같은 종류, 같은 제목(결과는 점수 없는 제목도) 기사가 있으면 넣지 않는다
+      // 같은 경기 두 번째 글(다시 올린 글, FULL TIME 뒤 경기결과 글 등) — 같은 종류, 같은 제목(결과는 점수 없는 제목도) 기사가 있으면 넣지 않는다.
+      // 그 경기 날짜 근처 기사만 본다 — 다른 시즌 같은 라운드·상대 기사와 겹치지 않게 (D-103 검토)
       const titles = type === "result" ? resultTitles(m) : [draft.title];
-      const same = await must(db.from("news_posts").select("id").eq("category", draft.category).in("title", titles).limit(1), "같은 경기 기사 확인");
+      const range = sameMatchNewsRange(m.kickoff);
+      const same = await must(
+        db.from("news_posts").select("id").eq("category", draft.category).in("title", titles).gte("date", range.from).lte("date", range.to).limit(1),
+        "같은 경기 기사 확인",
+      );
       if (same?.length && !(await must(newsByImage(url)(), "구단소식 확인"))?.length) out.notes.push(`같은 경기 기사가 이미 있어 구단 소식 기사는 넣지 않음 ('${draft.title}')`);
       else if (await insertNews(db, draft, newsByImage(url))) out.actions.push(`${draft.category === "photo" ? "구단사진" : "구단뉴스"}: ${draft.title}`);
     }

@@ -60,8 +60,9 @@ export function classifyPost(post: Pick<IgPost, "caption" | "isVideo">): IgPostT
   // NEXT MATCH — 첫 줄이 (꾸밈) NEXT MATCH (꾸밈) 일 때만 (D-102). MATCH DAY 보다 먼저
   if (/^[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*NEXT\s*MATCH[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*$/u.test(first)) return "nextmatch";
   // 선발 라인업 — 첫 줄이 (꾸밈) 머리말 (꾸밈) 일 때만 (D-103, '𝗦𝗧𝗔𝗥𝗧𝗜𝗡𝗚 𝗩' → STARTING V). 'STARTING 멤버 공개합니다' 는 아님.
-  // WELCOME / MATCH DAY 보다 먼저 — 본문에 다른 머리말이 있어도 첫 줄이 정한다
-  if (/^[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*(?:STARTING(?:\s*(?:V|5|FIVE|XI|LINE[\s-]?UP|MEMBERS?))?|LINE[\s-]?UP|선발(?:\s*(?:라인업|명단))?)[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*$/u.test(first)) return "lineup";
+  // WELCOME / MATCH DAY 보다 먼저 — 본문에 다른 머리말이 있어도 첫 줄이 정한다.
+  // 꾸밈에 키캡(5️⃣ 의 U+20E3)·ZWJ 이모지·피부색·국기 조각도 넣는다 (검토 2026-12-05)
+  if (/^[\p{Extended_Pictographic}\p{Variation_Selector}\p{Emoji_Modifier}\p{Regional_Indicator}\p{M}\p{Cf}\p{P}\p{Z}\s]*(?:STARTING(?:\s*(?:V|5|FIVE|XI|LINE[\s-]?UP|MEMBERS?))?|LINE[\s-]?UP|선발(?:\s*(?:라인업|명단))?)[\p{Extended_Pictographic}\p{Variation_Selector}\p{Emoji_Modifier}\p{Regional_Indicator}\p{M}\p{Cf}\p{P}\p{Z}\s]*$/u.test(first)) return "lineup";
   if (/WELCOME/.test(head)) return "welcome";
   if (/GOOD ?LUCK|THANK ?YOU/.test(head)) return "farewell";
   if (/MATCH ?DAY/.test(head)) return "matchday";

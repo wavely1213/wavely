@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classifyPost, parseNextMatch, type IgPost } from "../supabase/functions/instagram-sync/embed.ts";
-import { appliedNextKey, lineupNews, matchForPost, planLineup, planNextMatch, postingDraft, type MatchLite } from "../supabase/functions/instagram-sync/plan.ts";
+import { appliedNextKey, lineupNews, matchForPost, planLineup, planNextMatch, postingDraft, sameMatchNewsRange, type MatchLite } from "../supabase/functions/instagram-sync/plan.ts";
 
 // 실제 글 DgjX32YJnWf (2026-12-05 13:02 KST) — 첫 줄은 수학 굵은 글자
 const LINEUP = "𝗦𝗧𝗔𝗥𝗧𝗜𝗡𝗚 𝗩\n\n🆚 화성FS\n⏰ 12.05 (토) 14:00\n📍 은평다목적체육관\n📺 Youtube 생중계[한국풋살연맹KFL], SOOP\n\n#덴포스 #서울은평덴포스 #fk리그";
@@ -151,4 +151,21 @@ test("관리자 › 인스타 자동 반영: 종류 이름 '선발 라인업'", 
   const { instagramKindLabel } = await import("../src/lib/admin/instagram.ts");
   assert.equal(instagramKindLabel("lineup"), "선발 라인업");
   assert.equal(instagramKindLabel("nextmatch"), "넥스트매치");
+});
+
+test("classifyPost: 키캡 숫자, ZWJ 이모지, 피부색, 국기 꾸밈이 붙은 선발 라인업 머리말도 lineup (검토 2026-12-05)", () => {
+  for (const first of ["STARTING 5️⃣", "STARTING 5️⃣ 🔵⚪️", "STARTING Ⅴ 🏃‍♂️", "STARTING V 👍🏻", "STARTING V 🇰🇷"]) {
+    assert.equal(classifyPost({ caption: `${first}\n\n🆚 화성FS\n⏰ 12.05 (토) 14:00`, isVideo: false }), "lineup", first);
+  }
+  // 첫 줄에 다른 말이 있으면 여전히 아니다
+  assert.notEqual(classifyPost({ caption: "STARTING 5️⃣ 공개합니다\n\n🆚 화성FS", isVideo: false }), "lineup");
+});
+
+test("sameMatchNewsRange: 같은 경기 기사 확인은 경기 전날 ~ 8일 뒤 서울 날짜만 (다른 시즌 같은 제목과 겹치지 않음)", () => {
+  assert.deepEqual(sameMatchNewsRange("2026-12-05T05:00:00Z"), { from: "2026-12-04", to: "2026-12-13" });
+  // 서울 자정 넘는 킥오프 (UTC 15:30 = 서울 다음 날 00:30)
+  assert.deepEqual(sameMatchNewsRange("2026-12-05T15:30:00Z"), { from: "2026-12-05", to: "2026-12-14" });
+  // 다음 시즌 같은 라운드·상대 경기의 범위는 이번 시즌 기사 날짜(2026-12-05)를 넣지 않는다
+  const next = sameMatchNewsRange("2027-12-04T05:00:00Z");
+  assert.ok(!("2026-12-05" >= next.from && "2026-12-05" <= next.to));
 });
