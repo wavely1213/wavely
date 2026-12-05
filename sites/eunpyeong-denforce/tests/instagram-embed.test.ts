@@ -52,6 +52,7 @@ test("classifyPost: 구단 머리말로 종류 나누기", () => {
   assert.equal(c("⚪15라운드 경기결과🔵\n\n서울은평덴포스 7 : 5 전주시민풋살구단"), "result");
   assert.equal(c("⚪FA컵 3라운드 경기결과🔵"), "result");
   assert.equal(c("MATCH PHOTO📷"), "photo");
+  assert.equal(c("𝗦𝗧𝗔𝗥𝗧𝗜𝗡𝗚 𝗩\n\n🆚 화성FS\n⏰ 12.05 (토) 14:00"), "lineup", "첫 줄 선발 라인업 머리말 (D-103)");
   assert.equal(c("No.37 백승하의 선제골🔥", true), "reel", "영상은 글과 상관없이 릴스");
   assert.equal(c("No.37 백승하의 선제골🔥"), "other");
   assert.equal(c(""), "other");

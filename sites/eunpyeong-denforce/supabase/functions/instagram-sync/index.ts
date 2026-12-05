@@ -9,6 +9,7 @@ import {
   ACCOUNT,
   farewellNews,
   kstDate,
+  lineupNews,
   parseFarewell,
   parseWelcome,
   planFarewell,
@@ -17,6 +18,7 @@ import {
   photoNews,
   planMatchday,
   appliedNextKey,
+  planLineup,
   planNextMatch,
   postLinkTarget,
   resultNews,
@@ -102,13 +104,13 @@ async function insertNews(db: Db, draft: NewsDraft, exists: () => PromiseLike<{ 
   return true;
 }
 
-/** NEXT MATCH 칸의 넣은/지운 기록 (D-102) — 읽어 둔 경기(최근 60일부터)만 */
+/** NEXT MATCH / 선발 라인업 칸의 넣은/지운 기록 (D-102, D-103) — 읽어 둔 경기(최근 60일부터)만 */
 async function nextApplied(db: Db, matches: MatchLite[]): Promise<Set<string>> {
   const ids = matches.map((m) => m.id);
   if (!ids.length) return new Set();
   const rows = await must(
-    db.from("matchday_poster_sync_applied").select("match_id, field").in("match_id", ids).in("field", ["next_poster_url", "next_post_url"]),
-    "NEXT MATCH 기록 읽기",
+    db.from("matchday_poster_sync_applied").select("match_id, field").in("match_id", ids).in("field", ["next_poster_url", "next_post_url", "lineup_poster_url", "lineup_post_url"]),
+    "NEXT MATCH / 선발 라인업 기록 읽기",
   );
   return new Set(((rows ?? []) as Array<{ match_id: string; field: string }>).map((r) => appliedNextKey(r.match_id, r.field)));
 }
@@ -209,9 +211,35 @@ async function apply(db: Db, post: IgPost, roster: RosterPlayer[], matches: Matc
     if (plan.note) out.notes.push(plan.note);
   }
 
-  // 경기 글 → 구단 소식 (2026-11-16): MATCH DAY / 경기결과 → 구단뉴스, MATCH PHOTO → 구단사진.
+  // NEXT MATCH 포스터 팝업 (D-102) / 선발 라인업 (D-103): 같은 날짜 + 같은 상대 경기 하나의 빈 칸에 포스터(첫 그림)와 게시물 주소.
+  // 넣었거나 관리자가 지운 칸(matchday_poster_sync_applied)은 다시 채우지 않는다. 포스팅은 아래에서 다른 글과 똑같이.
+  // 선발 라인업은 아래 구단 소식보다 먼저 — 경기를 못 찾은 메모가 있으면 기사 본문에 글을 싣지 않게(매치데이와 같은 순서)
+  if (type === "nextmatch" || type === "lineup") {
+    const label = type === "nextmatch" ? "NEXT MATCH" : "선발 라인업";
+    const target = (type === "nextmatch" ? planNextMatch : planLineup)(post, matches, await nextApplied(db, matches));
+    if ("note" in target) {
+      if (target.note) out.notes.push(target.note);
+    } else {
+      for (const field of target.fields) {
+        const poster = field === "next_poster_url" || field === "lineup_poster_url";
+        // 포스팅 썸네일과 따로 둔다 — 포스팅을 지우면 그 썸네일 파일도 지워지므로
+        const url = poster ? await upload(db, `matchday/${type === "nextmatch" ? "next" : "lineup"}-ig-${post.code}.jpg`, bytes) : target.postUrl;
+        const set = await must(db.from("matches").update({ [field]: url }).eq("id", target.matchId).is(field, null).select("id"), `${label} 칸 넣기`);
+        if (!set?.length) continue;
+        const m = matches.find((x) => x.id === target.matchId);
+        if (m) m[field] = url;
+        await must(
+          db.from("matchday_poster_sync_applied").upsert({ match_id: target.matchId, field, file_id: post.code, applied_at: new Date().toISOString() }, { onConflict: "match_id,field" }),
+          `${label} 기록`,
+        );
+        out.actions.push(poster ? `${label} 포스터` : `${label} 포스터 링크`);
+      }
+    }
+  }
+
+  // 경기 글 → 구단 소식 (2026-11-16): MATCH DAY / 경기결과 / 선발 라인업 → 구단뉴스, MATCH PHOTO → 구단사진.
   // 경기 행(라운드/상대/일시/장소/점수)은 위에서 반영한 뒤의 값. 못 찾으면 기사를 만들지 않고 메모. 같은 글로 두 번 만들지 않는다(사진 주소로 확인)
-  if (type === "matchday" || type === "result" || type === "photo") {
+  if (type === "matchday" || type === "result" || type === "photo" || type === "lineup") {
     const m = matchForPost(post, type, matches);
     if (!m) out.notes.push("구단 소식 기사를 만들지 않음 — 이 글의 경기를 찾지 못함 (관리자 › 구단소식에서 직접)");
     else {
@@ -219,35 +247,18 @@ async function apply(db: Db, post: IgPost, roster: RosterPlayer[], matches: Matc
       const withCaption = out.notes.length === 0;
       const url = await newsImage();
       const draft =
-        type === "matchday" ? matchdayNews(post, m, url, withCaption) : type === "result" ? resultNews(post, m, url, date, withCaption) : photoNews(post, m, [url], withCaption);
+        type === "matchday"
+          ? matchdayNews(post, m, url, withCaption)
+          : type === "lineup"
+            ? lineupNews(post, m, url, withCaption)
+            : type === "result"
+              ? resultNews(post, m, url, date, withCaption)
+              : photoNews(post, m, [url], withCaption);
       // 같은 경기 두 번째 글(다시 올린 글, FULL TIME 뒤 경기결과 글 등) — 같은 종류, 같은 제목(결과는 점수 없는 제목도) 기사가 있으면 넣지 않는다
       const titles = type === "result" ? resultTitles(m) : [draft.title];
       const same = await must(db.from("news_posts").select("id").eq("category", draft.category).in("title", titles).limit(1), "같은 경기 기사 확인");
       if (same?.length && !(await must(newsByImage(url)(), "구단소식 확인"))?.length) out.notes.push(`같은 경기 기사가 이미 있어 구단 소식 기사는 넣지 않음 ('${draft.title}')`);
       else if (await insertNews(db, draft, newsByImage(url))) out.actions.push(`${draft.category === "photo" ? "구단사진" : "구단뉴스"}: ${draft.title}`);
-    }
-  }
-
-  // NEXT MATCH 포스터 팝업 (D-102): 같은 날짜 + 같은 상대 경기 하나의 빈 칸에 포스터(첫 그림)와 게시물 주소.
-  // 넣었거나 관리자가 지운 칸(matchday_poster_sync_applied)은 다시 채우지 않는다. 포스팅은 아래에서 다른 글과 똑같이
-  if (type === "nextmatch") {
-    const target = planNextMatch(post, matches, await nextApplied(db, matches));
-    if ("note" in target) {
-      if (target.note) out.notes.push(target.note);
-    } else {
-      for (const field of target.fields) {
-        // 포스팅 썸네일과 따로 둔다 — 포스팅을 지우면 그 썸네일 파일도 지워지므로
-        const url = field === "next_poster_url" ? await upload(db, `matchday/next-ig-${post.code}.jpg`, bytes) : target.postUrl;
-        const set = await must(db.from("matches").update({ [field]: url }).eq("id", target.matchId).is(field, null).select("id"), "NEXT MATCH 칸 넣기");
-        if (!set?.length) continue;
-        const m = matches.find((x) => x.id === target.matchId);
-        if (m) m[field] = url;
-        await must(
-          db.from("matchday_poster_sync_applied").upsert({ match_id: target.matchId, field, file_id: post.code, applied_at: new Date().toISOString() }, { onConflict: "match_id,field" }),
-          "NEXT MATCH 기록",
-        );
-        out.actions.push(field === "next_poster_url" ? "NEXT MATCH 포스터" : "NEXT MATCH 포스터 링크");
-      }
     }
   }
 

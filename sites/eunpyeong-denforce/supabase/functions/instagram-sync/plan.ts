@@ -109,10 +109,10 @@ function dayOf(date: string): string {
 
 export type PostingDraft = { kind: "club"; platform: "instagram"; title: string; author: string; excerpt: string; url: string; posted_on: string };
 
-/** 포스팅 — 제목은 첫 줄 (WELCOME·GOOD LUCK·MATCH DAY 처럼 머리말만 있는 글은 둘째 줄까지), 요약은 글 전체 */
+/** 포스팅 — 제목은 첫 줄 (WELCOME·GOOD LUCK·MATCH DAY·STARTING V 처럼 머리말만 있는 글은 둘째 줄까지), 요약은 글 전체 */
 export function postingDraft(post: IgPost, type: IgPostType): PostingDraft {
   const lines = captionLines(post.caption);
-  const headerOnly = type === "welcome" || type === "farewell" || type === "matchday";
+  const headerOnly = type === "welcome" || type === "farewell" || type === "matchday" || type === "lineup";
   const title = trimTitleSeparators((headerOnly ? lines.slice(0, 2) : lines.slice(0, 1)).join(" ")) || "구단 인스타그램 게시물";
   return {
     kind: "club",
@@ -329,6 +329,9 @@ export type MatchLite = {
   /** NEXT MATCH 포스터와 게시물 (D-102). 마이그레이션 전 DB 에서는 키가 없다 */
   next_poster_url?: string | null;
   next_post_url?: string | null;
+  /** 선발 라인업 포스터와 게시물 (D-103). 마이그레이션 전 DB 에서는 키가 없다 */
+  lineup_poster_url?: string | null;
+  lineup_post_url?: string | null;
 };
 export type MatchDraft = { competition: string; round: string; kickoff: string; venue: string; is_home: boolean; opponent: string; status: "scheduled" };
 
@@ -409,26 +412,48 @@ export function postLinkTarget(post: IgPost, type: IgPostType, matches: readonly
 
 
 export type NextFields = "next_poster_url" | "next_post_url";
+export type LineupFields = "lineup_poster_url" | "lineup_post_url";
 
 /**
- * NEXT MATCH 글 → 그 경기의 NEXT 포스터/게시물 칸 (D-102). 같은 서울 날짜 + 같은 상대(띄어쓰기, 대소문자 무시) 경기가
- * 정확히 하나일 때만. 홈/원정은 보지 않는다. 채울 칸 = 지금 비어 있고, 넣었거나 관리자가 지운 기록(applied)이 없는 칸.
- * 열이 없는 DB(마이그레이션 전)면 아무것도 안 한다. 못 찾으면 메모만.
+ * 포스터 글(NEXT MATCH, 선발 라인업) → 그 경기의 포스터/게시물 두 칸. 글 모양이 같아 parseNextMatch 로 읽는다.
+ * 같은 서울 날짜 + 같은 상대(띄어쓰기, 대소문자 무시) 경기가 정확히 하나일 때만. 홈/원정은 보지 않는다.
+ * 채울 칸 = 지금 비어 있고, 넣었거나 관리자가 지운 기록(applied)이 없는 칸. 열이 없는 DB(마이그레이션 전)면 아무것도 안 한다. 못 찾으면 메모만.
  */
+function planPosterPair<F extends NextFields | LineupFields>(
+  post: IgPost,
+  matches: readonly MatchLite[],
+  applied: ReadonlySet<string>,
+  label: string,
+  manual: string,
+  pair: readonly [F, F],
+): { matchId: string; fields: F[]; postUrl: string } | { note: string | null } {
+  const h = parseNextMatch(post.caption, post.takenAt);
+  if (!h.opponent || !h.date) return { note: `${label} 글에서 상대/날짜를 읽지 못함 — 관리자 › 경기에서 ${manual} 직접` };
+  const hits = matches.filter((m) => kstDateTime(Date.parse(m.kickoff) / 1000).slice(0, 10) === h.date && sameTeam(m.opponent, h.opponent!));
+  if (hits.length !== 1)
+    return { note: hits.length ? `${label}: ${h.date} ${h.opponent} 경기가 ${hits.length}개 — 연결하지 않음` : `${label}: ${h.date} ${h.opponent} 경기를 찾지 못함 — 연결하지 않음` };
+  const m = hits[0];
+  if (!(pair[0] in m)) return { note: null };
+  const fields = pair.filter((f) => !m[f] && !applied.has(appliedNextKey(m.id, f)));
+  return { matchId: m.id, fields, postUrl: `https://www.instagram.com/p/${post.code}/` };
+}
+
+/** NEXT MATCH 글 → 그 경기의 NEXT 포스터/게시물 칸 (D-102) */
 export function planNextMatch(
   post: IgPost,
   matches: readonly MatchLite[],
   applied: ReadonlySet<string>,
 ): { matchId: string; fields: NextFields[]; postUrl: string } | { note: string | null } {
-  const h = parseNextMatch(post.caption, post.takenAt);
-  if (!h.opponent || !h.date) return { note: "NEXT MATCH 글에서 상대/날짜를 읽지 못함 — 관리자 › 경기에서 NEXT MATCH 포스터를 직접" };
-  const hits = matches.filter((m) => kstDateTime(Date.parse(m.kickoff) / 1000).slice(0, 10) === h.date && sameTeam(m.opponent, h.opponent!));
-  if (hits.length !== 1)
-    return { note: hits.length ? `NEXT MATCH: ${h.date} ${h.opponent} 경기가 ${hits.length}개 — 연결하지 않음` : `NEXT MATCH: ${h.date} ${h.opponent} 경기를 찾지 못함 — 연결하지 않음` };
-  const m = hits[0];
-  if (!("next_poster_url" in m)) return { note: null };
-  const fields = (["next_poster_url", "next_post_url"] as const).filter((f) => !m[f] && !applied.has(appliedNextKey(m.id, f)));
-  return { matchId: m.id, fields: [...fields], postUrl: `https://www.instagram.com/p/${post.code}/` };
+  return planPosterPair(post, matches, applied, "NEXT MATCH", "NEXT MATCH 포스터를", ["next_poster_url", "next_post_url"]);
+}
+
+/** 선발 라인업 글 → 그 경기의 선발 라인업 포스터/게시물 칸 (D-103). 규칙은 NEXT MATCH 와 같다 */
+export function planLineup(
+  post: IgPost,
+  matches: readonly MatchLite[],
+  applied: ReadonlySet<string>,
+): { matchId: string; fields: LineupFields[]; postUrl: string } | { note: string | null } {
+  return planPosterPair(post, matches, applied, "선발 라인업", "선발 라인업을", ["lineup_poster_url", "lineup_post_url"]);
 }
 
 export const appliedNextKey = (matchId: string, field: string) => `${matchId}:${field}`;
@@ -521,12 +546,12 @@ export function matchWhen(kickoff: string): string {
 
 /**
  * 이 글이 가리키는 경기 행. 못 찾거나 여럿이면 null.
- *  MATCH DAY — 글 날짜(서울)와 같은 날 + 같은 상대 / 경기결과 — 최근 7일 같은 상대(점수를 못 읽어도 '🆚 상대' 로)
+ *  MATCH DAY, 선발 라인업 — 글 날짜(서울)와 같은 날 + 같은 상대 / 경기결과 — 최근 7일 같은 상대(점수를 못 읽어도 '🆚 상대' 로)
  *  MATCH PHOTO — 최근 7일 안 경기가 정확히 하나이고 그게 3일 안 (연속 경기 때 앞 경기 사진이 뒤 경기에 붙지 않게)
  */
 export function matchForPost(post: IgPost, type: IgPostType, matches: readonly MatchLite[]): MatchLite | null {
   const at = post.takenAt * 1000;
-  if (type === "matchday") {
+  if (type === "matchday" || type === "lineup") {
     const hint = parseMatchday(post.caption);
     if (!hint.opponent) return null;
     const date = kstDate(post.takenAt);
@@ -564,6 +589,16 @@ export function matchdayNews(post: IgPost, m: MatchLite, imageUrl: string | null
   const place = m.venue ? ` ${m.venue}` : "";
   const title = `${roundTag(m)}${m.opponent}전 매치데이 — ${when}${place}`;
   const summary = `${[m.competition, m.round].filter(Boolean).join(" ")} ${m.opponent}전, ${when}${place}${m.is_home === undefined ? "" : m.is_home ? " (홈)" : " (원정)"}`.trim();
+  const body = [summary, withCaption ? captionBody(post) : "", igLink(post)].filter(Boolean).join("\n\n");
+  return { category: "news", title: cut(title, 120), date: kstDate(post.takenAt), summary: cut(summary, 300), body, images: imageUrl ? [imageUrl] : [], thumbnail_url: null, video_url: null, published: true };
+}
+
+/** 선발 라인업 → 구단뉴스 '[4R] 화성FS전 선발 라인업' (D-103). 요약/본문은 매치데이 기사와 같은 모양, withCaption 도 같다 */
+export function lineupNews(post: IgPost, m: MatchLite, imageUrl: string | null, withCaption = true): NewsDraft {
+  const when = matchWhen(m.kickoff);
+  const place = m.venue ? ` ${m.venue}` : "";
+  const title = `${roundTag(m)}${m.opponent}전 선발 라인업`;
+  const summary = `${[m.competition, m.round].filter(Boolean).join(" ")} ${m.opponent}전 선발 라인업, ${when}${place}${m.is_home === undefined ? "" : m.is_home ? " (홈)" : " (원정)"}`.trim();
   const body = [summary, withCaption ? captionBody(post) : "", igLink(post)].filter(Boolean).join("\n\n");
   return { category: "news", title: cut(title, 120), date: kstDate(post.takenAt), summary: cut(summary, 300), body, images: imageUrl ? [imageUrl] : [], thumbnail_url: null, video_url: null, published: true };
 }

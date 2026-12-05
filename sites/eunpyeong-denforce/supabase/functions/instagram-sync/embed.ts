@@ -2,7 +2,7 @@
 // 프로필 임베드(instagram.com/<계정>/embed/)는 로그인 없이 최근 게시물 6개를 HTML 안의 contextJSON 에 담아 준다.
 // 종류별 사이트 반영 규칙은 DOMAIN_KNOWLEDGE BR-029.
 
-export type IgPostType = "reel" | "welcome" | "farewell" | "matchday" | "nextmatch" | "result" | "photo" | "other";
+export type IgPostType = "reel" | "welcome" | "farewell" | "matchday" | "nextmatch" | "lineup" | "result" | "photo" | "other";
 
 export type IgPost = {
   code: string;
@@ -59,6 +59,9 @@ export function classifyPost(post: Pick<IgPost, "caption" | "isVideo">): IgPostT
   if (/경기 ?결과/.test(first)) return "result";
   // NEXT MATCH — 첫 줄이 (꾸밈) NEXT MATCH (꾸밈) 일 때만 (D-102). MATCH DAY 보다 먼저
   if (/^[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*NEXT\s*MATCH[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*$/u.test(first)) return "nextmatch";
+  // 선발 라인업 — 첫 줄이 (꾸밈) 머리말 (꾸밈) 일 때만 (D-103, '𝗦𝗧𝗔𝗥𝗧𝗜𝗡𝗚 𝗩' → STARTING V). 'STARTING 멤버 공개합니다' 는 아님.
+  // WELCOME / MATCH DAY 보다 먼저 — 본문에 다른 머리말이 있어도 첫 줄이 정한다
+  if (/^[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*(?:STARTING(?:\s*(?:V|5|FIVE|XI|LINE[\s-]?UP|MEMBERS?))?|LINE[\s-]?UP|선발(?:\s*(?:라인업|명단))?)[\p{Extended_Pictographic}\p{Variation_Selector}\p{P}\p{Z}\s]*$/u.test(first)) return "lineup";
   if (/WELCOME/.test(head)) return "welcome";
   if (/GOOD ?LUCK|THANK ?YOU/.test(head)) return "farewell";
   if (/MATCH ?DAY/.test(head)) return "matchday";
@@ -126,6 +129,7 @@ export type NextMatchHint = { opponent: string | null; date: string | null; time
  * NEXT MATCH 글 → 상대, 경기 날짜(서울 'YYYY-MM-DD'), 시각 (D-102). 예:
  * "NEXT MATCH 🔵⚪️\n\n🆚 용인지솔FS\n⏰ 11.21 (토) 14:00\n📍 파주NFC풋살장"
  * 날짜에 연도가 없어, 글 올린 날(서울) 이후 가장 가까운 그 월.일로 본다(12월 글의 1월 경기는 다음 해).
+ * 선발 라인업 글(D-103, 'STARTING V\n\n🆚 화성FS\n⏰ 12.05 (토) 14:00 …')도 같은 모양이라 이것으로 읽는다.
  */
 export function parseNextMatch(caption: string, takenAt: number): NextMatchHint {
   const { opponent, time } = parseMatchday(caption);
