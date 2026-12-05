@@ -379,12 +379,14 @@ Deno.serve(async (req) => {
           continue;
         }
         const timing = { kickoff: g.kickoff, appliedHash: g.applied_hash, rechecksLeft: g.rechecks_left, fails: 0, note: g.note };
+        /** 대기 중 다음 확인 — 이 경기 요청까지 센 오늘 요청 수로 30분/3시간을 가른다 (D-104) */
+        const waitNext = () => nextCheckAt({ ...timing, dayRequests: dayCount + fetcher.count }, now);
         /** 지난번 모양 오류(error)였다가 정상으로 읽히면 상태를 되돌린다 */
         // 모양 오류(error)에서 회복: 경기 메모가 있으면(확인할 것이 남음) review, 반영된 경기면 recorded, 아니면 waiting
         // (오류 전 상태를 따로 두지 않으므로 메모로 판단 — 총괄 검증 be02f9b: 메모 있는 review 가 recorded/waiting 으로 떨어지지 않게)
         const recover: Partial<GameDb> = g.state === "error" ? { state: g.note ? "review" : g.applied_hash ? "recorded" : "waiting" } : {};
         if (!listed.score) {
-          const n = nextCheckAt(timing, now);
+          const n = waitNext();
           touch(g.game_number, { next_check_at: n.nextCheckAt, fails: 0, ...recover, ...(n.note ? { note: prependNote(g.note, [n.note]), state: "review" } : {}) });
           actions.push({ game: g.game_number, wait: "일정표 스코어 없음", next: n.nextCheckAt });
           continue;
@@ -393,7 +395,7 @@ Deno.serve(async (req) => {
         const sheet = parseSheet(html);
         shapeOk = true;
         if (!isFinished(listed, sheet)) {
-          const n = nextCheckAt(timing, now);
+          const n = waitNext();
           touch(g.game_number, { next_check_at: n.nextCheckAt, fails: 0, ...recover });
           actions.push({ game: g.game_number, wait: "기록지 아직", next: n.nextCheckAt });
           continue;
@@ -413,6 +415,11 @@ Deno.serve(async (req) => {
         const previous = g.match_id
           ? ((await must(db.from("match_appearances").select("*").eq("match_id", g.match_id), "출전 줄 읽기")) as AppDb[]).map(toApp)
           : [];
+        // 관리자가 먼저 끝낸 경기(D-104)에는 골키퍼 실점 줄이 있을 수 있다 — 끝난 경기에만 넣을 수 있음(D-098)
+        const gkConceded =
+          match?.status === "finished"
+            ? ((await must(db.from("match_gk_conceded").select("conceded").eq("match_id", match.id), "골키퍼 실점 읽기")) as Array<{ conceded: number }>).reduce((n, r) => n + r.conceded, 0)
+            : 0;
         const p: ResultPlan = planResult({
           game: { matchId: g.match_id, seenHash: g.seen_hash, appliedHash: g.applied_hash, note: g.note },
           match,
@@ -424,6 +431,7 @@ Deno.serve(async (req) => {
           numbers,
           players,
           previous,
+          gkConceded,
         });
         actions.push({ game: g.game_number, match: g.match_id, check, plan: p });
         if (dry) continue;
@@ -459,10 +467,10 @@ Deno.serve(async (req) => {
             note: p.notes.length ? prependNote(g.note, p.notes) : g.note,
           } as Partial<GameDb>);
         } else if (p.action === "hold") {
-          const n = nextCheckAt(timing, now);
+          const n = waitNext();
           touch(g.game_number, { seen_hash: hash, state: "review", note: p.notes.length ? prependNote(g.note, p.notes) : g.note, next_check_at: n.nextCheckAt, fails: 0 });
         } else {
-          const n = nextCheckAt(timing, now);
+          const n = waitNext();
           touch(g.game_number, { seen_hash: hash, next_check_at: n.nextCheckAt, rechecks_left: n.rechecksLeft, fails: 0, ...recover });
         }
       } catch (e) {

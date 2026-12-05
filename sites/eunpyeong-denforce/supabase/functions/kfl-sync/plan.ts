@@ -3,12 +3,19 @@
 import type { ClubRosterRow, KflListGame } from "./schedule.ts";
 import type { KflSheet, Minute, SheetCheck, SheetPlayer, Side } from "./sheet.ts";
 
+const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 /** 결과가 나올 때까지 기다리는 시간 (kickoff 뒤) */
 export const FIRST_CHECK_AFTER_MS = 2 * HOUR;
-/** 대기 중 확인 간격 */
+/** kickoff 뒤 이때까지는 예약 실행(:07, :37) 차례마다 확인 (D-104) */
+export const WAIT_FAST_UNTIL_MS = 12 * HOUR;
+/** 30분 차례마다 — 5분 당겨 둔다. 정확히 30분이면 실행 시작이 몇 초만 늦어도 다음 차례를 건너뛴다 */
+export const WAIT_FAST_INTERVAL_MS = 25 * MINUTE;
+/** 오늘(서울) 연맹 요청이 이만큼이면 30분 확인을 멈추고 3시간마다 — 하루 60건 중 20건은 일정표 전체, 반영 뒤 확인, 관리자 다시 확인 몫 */
+export const WAIT_FAST_DAY_MAX = 40;
+/** 대기 중 확인 간격 (kickoff + 12h 뒤) */
 export const WAIT_INTERVAL_MS = 3 * HOUR;
 /** 이만큼 지나도 기록지가 없으면 하루 1번 + 확인 필요 */
 export const WAIT_SLOW_AFTER_MS = 7 * DAY;
@@ -243,6 +250,8 @@ export type PlanResultInput = {
   numbers: Map<number, PlayerLite>;
   players: PlayerLite[];
   previous: Appearance[];
+  /** 관리자가 경기 폼에 넣은 골키퍼 실점 합계 (D-098, 연맹 기록지에 없음 — 함수는 고치지 않는다) */
+  gkConceded?: number;
 };
 
 export type ResultPlan =
@@ -281,6 +290,8 @@ export function planResult(input: PlanResultInput): ResultPlan {
   if (match.status === "finished" && match.scoreUs !== null && match.scoreThem !== null && (match.scoreUs !== scoreUs || match.scoreThem !== scoreThem)) {
     notes.push(`기존 ${match.scoreUs}:${match.scoreThem} → 연맹 ${scoreUs}:${scoreThem}`);
   }
+  // 연맹 상대 득점이 관리자 입력보다 낮아지면 골키퍼 실점 합계가 넘칠 수 있다 (I-069)
+  if ((input.gkConceded ?? 0) > scoreThem) notes.push(`골키퍼 실점 합계(${input.gkConceded})가 연맹 상대 득점(${scoreThem})보다 많음, 경기 폼에서 고침`);
 
   let upsert: Appearance[] = [];
   let remove: number[] = [];
@@ -311,10 +322,18 @@ export function planResult(input: PlanResultInput): ResultPlan {
 
 /* ───────── 다음 확인 (2.4) ───────── */
 
-export type CheckTiming = { kickoff: string; appliedHash: string | null; rechecksLeft: number; fails: number; note: string | null };
+export type CheckTiming = {
+  kickoff: string;
+  appliedHash: string | null;
+  rechecksLeft: number;
+  fails: number;
+  note: string | null;
+  /** 오늘(서울) 이미 한 연맹 요청 수 — 대기 중 30분 확인 예산 (없으면 0) */
+  dayRequests?: number;
+};
 export type NextCheck = { nextCheckAt: string | null; rechecksLeft: number; note?: string; review?: true };
 
-/** 확인 주기는 applied_hash 와 fails 로만 정한다 (state 는 관리자 표시) */
+/** 확인 주기는 applied_hash 와 fails 로만 정한다 (state 는 관리자 표시). 대기 중 30분/3시간만 오늘 요청 수로 가른다 */
 export function nextCheckAt(g: CheckTiming, now: Date): NextCheck {
   const t = now.getTime();
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -334,7 +353,9 @@ export function nextCheckAt(g: CheckTiming, now: Date): NextCheck {
     const out: NextCheck = { nextCheckAt: iso(t + DAY), rechecksLeft: g.rechecksLeft };
     return g.note?.includes(NOTE.waiting7d) ? out : { ...out, note: NOTE.waiting7d, review: true };
   }
-  return { nextCheckAt: iso(t + WAIT_INTERVAL_MS), rechecksLeft: g.rechecksLeft };
+  // 결과가 늦게 올라오는 날 (2026-12-05 14:00 경기, 19:50 까지 없음) — 첫 12시간은 30분 차례마다
+  const fast = t < kick + WAIT_FAST_UNTIL_MS && (g.dayRequests ?? 0) < WAIT_FAST_DAY_MAX;
+  return { nextCheckAt: iso(t + (fast ? WAIT_FAST_INTERVAL_MS : WAIT_INTERVAL_MS)), rechecksLeft: g.rechecksLeft };
 }
 
 /* ───────── 리그순위 (BR-034) ───────── */

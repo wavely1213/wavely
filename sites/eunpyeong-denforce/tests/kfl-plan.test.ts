@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { MAX_PER_DAY } from "../supabase/functions/kfl-sync/fetcher.ts";
 import {
   diffClubRoster,
   kickoffChangeNote,
@@ -13,6 +14,7 @@ import {
   planStandings,
   scorersText,
   standingsFromGames,
+  WAIT_FAST_DAY_MAX,
   type Appearance,
   type PlayerLite,
   type SiteMatch,
@@ -202,6 +204,18 @@ test("standingsFromGames: 108 일정표 스코어 → 2025-26_kfl.sql 순위와 
   });
 });
 
+test("standingsFromGames: 연맹 일정표 스코어가 없는 경기는 빼고 계산 — 관리자/인스타가 먼저 넣은 사이트 결과는 순위를 바꾸지 않음 (BR-034)", () => {
+  const clubNames = new Map([
+    ["eunpyeongfs", "서울은평 덴포스"],
+    ["hwaseong", "화성FS"],
+  ]);
+  const zero = { win: 0, draw: 0, loss: 0, goalsFor: 0, goalsAgainst: 0 };
+  const game = { homeClub: "EunpyeongFS", awayClub: "Hwaseong", score: null };
+  assert.deepEqual(standingsFromGames([game], clubNames).records.get("서울은평 덴포스"), zero);
+  const { records } = standingsFromGames([{ ...game, score: [2, 2] as [number, number] }], clubNames);
+  assert.deepEqual(records.get("서울은평 덴포스"), { ...zero, draw: 1, goalsFor: 2, goalsAgainst: 2 });
+});
+
 test("planStandings: 다른 행만, 팀 이름이 안 맞으면 아무것도 안 씀", () => {
   const records = new Map([
     ["A", { win: 1, draw: 0, loss: 0, goalsFor: 3, goalsAgainst: 1 }],
@@ -335,17 +349,102 @@ test("planResult: 검산 실패 → hold (같은 값을 다시 보면 none), 연
   assert.deepEqual(nm.action === "hold" && nm.notes, [NOTE.noMatch]);
 });
 
+/* 관리자가 먼저 끝낸 경기 (D-104 '경기 종료 — 결과로 저장': status finished + 점수, applied_hash 없음) */
+const adminFinished = (scoreUs: number, scoreThem: number) => siteMatch("m", "2025-11-15T06:00:00Z", { status: "finished", scoreUs, scoreThem });
+
+test("planResult: 관리자가 먼저 같은 점수로 끝낸 경기 → 예정 경기와 같은 계획(출전 줄, 득점자, 점수), 메모 없음", () => {
+  const s = sheet108("rec108_g1.html");
+  const p = planResult(base(s, { match: adminFinished(2, 5) }));
+  assert.deepEqual(p, planResult(base(s)));
+  assert.equal(p.action === "apply" && p.state, "recorded");
+});
+
+test("planResult: 관리자 점수와 연맹 기록이 다르면 연맹 기록으로 바꾸고 메모 + review, 출전 줄과 득점자는 그대로 반영", () => {
+  const s = sheet108("rec108_g1.html");
+  const fresh = planResult(base(s));
+  const p = planResult(base(s, { match: adminFinished(2, 4) }));
+  assert.ok(p.action === "apply" && fresh.action === "apply");
+  assert.deepEqual(p.match, fresh.match);
+  assert.deepEqual(p.match, { status: "finished", scoreUs: 2, scoreThem: 5, scorers: fresh.match.scorers });
+  assert.deepEqual(p.appearances, fresh.appearances);
+  assert.ok(p.appearances.upsert.every((r) => r.link === "auto"));
+  assert.deepEqual([p.notes, p.state], [["기존 2:4 → 연맹 2:5"], "review"]);
+});
+
+test("planResult: 관리자가 넣은 골키퍼 실점 합계가 연맹 상대 득점보다 많으면 메모 (I-069), 같으면 없음", () => {
+  const s = sheet108("rec108_g1.html");
+  const same = planResult(base(s, { match: adminFinished(2, 5), gkConceded: 5 }));
+  assert.deepEqual(same.action === "apply" && same.notes, []);
+  const over = planResult(base(s, { match: adminFinished(2, 6), gkConceded: 6 }));
+  assert.deepEqual(over.action === "apply" && over.notes, ["기존 2:6 → 연맹 2:5", "골키퍼 실점 합계(6)가 연맹 상대 득점(5)보다 많음, 경기 폼에서 고침"]);
+});
+
 /* 다음 확인 */
 const KICK = "2026-11-15T14:00:00+09:00"; // 05:00Z
 const at = (iso: string) => new Date(iso);
 const t0 = { kickoff: KICK, appliedHash: null, rechecksLeft: 0, fails: 0, note: null };
 
-test("nextCheckAt 대기: kickoff+2h, 그 뒤 3시간마다, 7일 뒤 하루 1번 + 메모 한 번", () => {
+test("nextCheckAt 대기: kickoff+2h, kickoff+12h 까지 30분 차례(25분 뒤), 그 뒤 3시간마다, 7일 뒤 하루 1번 + 메모 한 번", () => {
   assert.equal(nextCheckAt(t0, at("2026-11-14T00:00:00Z")).nextCheckAt, "2026-11-15T07:00:00.000Z");
-  assert.equal(nextCheckAt(t0, at("2026-11-15T08:00:00Z")).nextCheckAt, "2026-11-15T11:00:00.000Z");
+  assert.equal(nextCheckAt(t0, at("2026-11-15T07:07:03Z")).nextCheckAt, "2026-11-15T07:32:03.000Z");
+  assert.equal(nextCheckAt(t0, at("2026-11-15T16:59:59Z")).nextCheckAt, "2026-11-15T17:24:59.000Z");
+  assert.equal(nextCheckAt(t0, at("2026-11-15T17:00:00Z")).nextCheckAt, "2026-11-15T20:00:00.000Z");
   const late = nextCheckAt(t0, at("2026-11-22T06:00:00Z"));
   assert.deepEqual(late, { nextCheckAt: "2026-11-23T06:00:00.000Z", rechecksLeft: 0, note: NOTE.waiting7d, review: true });
   assert.deepEqual(nextCheckAt({ ...t0, note: NOTE.waiting7d }, at("2026-11-23T06:00:00Z")), { nextCheckAt: "2026-11-24T06:00:00.000Z", rechecksLeft: 0 });
+});
+
+test("nextCheckAt 대기: 오늘 연맹 요청이 WAIT_FAST_DAY_MAX 면 12시간 안이어도 3시간마다, 반영 뒤 확인은 그대로", () => {
+  const now = at("2026-11-15T08:00:00Z");
+  assert.equal(nextCheckAt({ ...t0, dayRequests: WAIT_FAST_DAY_MAX - 1 }, now).nextCheckAt, "2026-11-15T08:25:00.000Z");
+  assert.equal(nextCheckAt({ ...t0, dayRequests: WAIT_FAST_DAY_MAX }, now).nextCheckAt, "2026-11-15T11:00:00.000Z");
+  assert.deepEqual(nextCheckAt({ ...t0, appliedHash: "h", rechecksLeft: 7, dayRequests: MAX_PER_DAY }, now), { nextCheckAt: "2026-11-16T08:00:00.000Z", rechecksLeft: 6 });
+});
+
+/** 예약 실행(:07, :37, 시작이 0~9초 늦음)을 흉내 내 한 경기의 확인 시각들 (UTC 'HH:MM') */
+function simulateChecks(kickoff: string, from: string, runs: number): string[] {
+  const jitter = [4, 1, 9, 0, 6, 2];
+  let next = Date.parse(kickoff) + 2 * 3_600_000;
+  const out: string[] = [];
+  for (let i = 0; i < runs; i++) {
+    const tick = Date.parse(from) + i * 30 * 60_000;
+    const now = new Date(tick + jitter[i % jitter.length] * 1000);
+    if (next > now.getTime()) continue;
+    out.push(new Date(tick).toISOString().slice(11, 16));
+    next = Date.parse(nextCheckAt({ ...t0, kickoff }, now).nextCheckAt!);
+  }
+  return out;
+}
+
+test("nextCheckAt 대기: 예약 시작이 몇 초씩 늦어도 kickoff+12h 까지 30분 차례를 건너뛰지 않음 (2026-12-05 14:00 화성FS 전 = 20번)", () => {
+  const checks = simulateChecks("2026-12-05T14:00:00+09:00", "2026-12-05T05:07:00Z", 36);
+  const fast = Array.from({ length: 21 }, (_, i) => new Date(Date.parse("2026-12-05T07:07:00Z") + i * 30 * 60_000).toISOString().slice(11, 16));
+  // 07:07 ~ 16:37 (20번) 은 30분 차례, 17:07(kickoff+12h 뒤 첫 확인)부터 3시간
+  assert.deepEqual(checks.slice(0, 21), fast);
+  assert.ok(["20:07", "20:37"].includes(checks[21]), checks[21]);
+});
+
+test("하루 요청 예산: 우리 경기 2개 x 30분 확인이 매번 2건(일정표 + 기록지)이어도 하루 60건 안, 10건 넘게 남김", () => {
+  // 서울 2026-12-05 하루 (UTC 12-04 15:07 ~ 12-05 14:37), 06:07 일정표 전체 + 구단 페이지 6건, 10:07 지난 경기 반영 뒤 확인 2경기 4건
+  const day = (guard: boolean) => {
+    let count = 0;
+    const games = ["2026-12-05T14:00:00+09:00", "2026-12-05T16:00:00+09:00"].map((kickoff) => ({ kickoff, next: Date.parse(kickoff) + 2 * 3_600_000 }));
+    for (let i = 0; i < 48; i++) {
+      const now = new Date(Date.parse("2026-12-04T15:07:00Z") + i * 30 * 60_000);
+      if (now.toISOString().slice(11, 16) === "21:07") count += 6;
+      if (now.toISOString().slice(11, 16) === "01:07") count += 4;
+      for (const g of games) {
+        if (g.next > now.getTime()) continue;
+        count += 2;
+        g.next = Date.parse(nextCheckAt({ ...t0, kickoff: g.kickoff, dayRequests: guard ? count : 0 }, now).nextCheckAt!);
+      }
+    }
+    return count;
+  };
+  // 막지 않으면 66건 — 60건에서 멈춰 그날 남은 확인(관리자 다시 확인 포함)이 자정까지 밀린다. 막으면 46건
+  assert.ok(day(false) > MAX_PER_DAY, String(day(false)));
+  assert.ok(day(true) <= MAX_PER_DAY - 10, String(day(true)));
+  assert.ok(MAX_PER_DAY - WAIT_FAST_DAY_MAX >= 20);
 });
 
 test("nextCheckAt 반영 뒤: 24시간마다 7번, 그 뒤 null", () => {
