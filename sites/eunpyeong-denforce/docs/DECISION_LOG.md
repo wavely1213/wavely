@@ -30,7 +30,7 @@
 <!-- 여기서부터 최신 항목을 위에 추가 -->
 
 ## D-103 | 2026-12-05 | 선발 라인업(인스타 STARTING V) — 경기 칸 + 홈 팝업 + 구단뉴스 (C11-1), 관리자 '지금 동기화', 경기 상세 페이지(C11-2, 시안 단계)
-- **상태**: 채택, 일부 운영 적용 (소유자 2026-12-05 "경기 시작전에 오늘처럼 선발라인업 올라올 때가 있음" → "실시간 적용되게 수동 동기화 버튼이라도" → "팝업이랑 구단뉴스, 경기 상세페이지등에 다 쓰게끔" + 질문 답 "상세 페이지 새로 만들기". 총괄 — 3갈래 구현 → 검토(DB·보안 / 인스타 동기화 / 사이트, 찾은 것마다 반박 2명: 확인 2건 → b08fa25 반영, 기각 1건) → 마이그레이션 lineup_poster(20261205100040) → admin_sync_now → instagram-sync 배포. **사이트(팝업, 관리자 칸, 동기화 버튼)는 GitHub 올리기 403 이 풀린 뒤 배포**. FIGMA_SYNC 기록)
+- **상태**: 채택, 일부 운영 적용 (소유자 2026-12-05 "경기 시작전에 오늘처럼 선발라인업 올라올 때가 있음" → "실시간 적용되게 수동 동기화 버튼이라도" → "팝업이랑 구단뉴스, 경기 상세페이지등에 다 쓰게끔" + 질문 답 "상세 페이지 새로 만들기". 총괄 — 3갈래 구현 → 검토(DB·보안 / 인스타 동기화 / 사이트, 찾은 것마다 반박 2명: 확인 2건 → b08fa25 반영, 기각 1건) → 마이그레이션 lineup_poster(20261205100040) → admin_sync_now → instagram-sync v11 배포(b08fa25, 4파일 저장소와 바이트 같음, verify_jwt false) → 오늘 STARTING V 글 DgjX32YJnWf 다시 처리(기록을 status 'error', attempts 1 로 — attempts 는 1 이상 제약): kind 'lineup', 4R lineup_poster_url/lineup_post_url 채움, 구단뉴스 '[4R] 화성FS전 선발 라인업'. **사이트(팝업, 관리자 칸, 동기화 버튼)는 GitHub 올리기 403 이 풀린 뒤 배포**. FIGMA_SYNC 기록)
 - **맥락**: 구단 인스타에 경기 시작 약 1시간 전 'STARTING V' 글(첫 그림 = 선발 라인업 그래픽, 실제 640x791 ≈ 4:5)이 올라올 때가 있는데 사이트는 일반 글(포스팅)로만 다뤘다. 또 자동 동기화가 예약 실행(15분~1시간)이라 바로 반영할 방법이 없었다.
 - **결정 1 — 선발 라인업 (instagram-sync)**: 첫 줄이 (꾸밈) 머리말 (꾸밈)뿐인 글 → 종류 'lineup'. 머리말: STARTING (+ V / 5 / FIVE / XI / LINE UP / MEMBER(S)), LINE UP, 선발, 선발 라인업, 선발 명단 (대소문자 무시, 수학 굵은 글자는 NFKC 로 보통 글자). 꾸밈 = 그림 이모지, 이체 선택자, 키캡·ZWJ·피부색·국기 조각, 문장 부호, 공백. NEXT MATCH 다음, WELCOME / MATCH DAY 보다 먼저.
   - 연결: NEXT MATCH 와 같은 규칙(⏰ 날짜 + 🆚 상대 → 같은 서울 날짜 + 같은 상대 경기 하나) — matches.lineup_poster_url(첫 그림을 media/matchday/lineup-ig-<코드>.jpg 로), lineup_post_url(인스타 주소). 빈 칸만, 넣었거나 관리자가 지운 칸(matchday_poster_sync_applied, field lineup_*)은 다시 안 채움. planNextMatch 와 planLineup 은 같은 함수(planPosterPair)를 쓴다.
@@ -44,7 +44,7 @@
   - admin_sync_result(request_id): 이 표에 있는 요청 번호의 pg_net 응답만(본문 2000자). 서버 액션이 1.5초마다 최대 25초 기다리고, 끝나면 그 작업이 바꾸는 캐시 태그를 updateTag — 사이트에 바로 반영. 25초 안에 안 끝나면 '아직 진행 중'(데이터는 1분 캐시 안에 반영).
 - **결정 5 — 경기 상세 페이지 (C11-2)**: 사이트에 경기 하나만 보여주는 페이지가 없어(일정/결과 표 한 줄 + 홈 MatchCard) 새로 만든다. 디자인 세션 시안(피그마 313:34054 — PC 1280 / 960 / 390, 상태 4개: 예정 / 라인업 있음 / LIVE / 종료) 소유자 확인 대기, 확인 뒤 구현.
 - **버린 대안**: 라인업 그림을 드라이브(matchday-poster-sync)에서 — 폴더에 라인업 파일이 있다는 약속이 없고 인스타 글이 먼저 올라옴 / 앱(Vercel)에 동기화 비밀 값을 넣고 바로 부르기 — SECURITY_GUIDELINES 1 위반 / 동기화 주기를 1분으로 — 인스타 막힘, 연맹 요청 예산, YouTube 하루 한도.
-- **운영 적용 순서**: 마이그레이션 lineup_poster 를 instagram-sync 배포보다 **먼저**(D-102 와 같은 이유). admin_sync_now 는 언제든(사이트 배포 전엔 부르는 곳이 없음). 오늘 4R 화성FS STARTING V 글(DgjX32YJnWf, 'other'로 처리됨)은 배포 뒤 기록을 '다시 시도'로 바꿔 다시 처리.
+- **운영 적용 순서**: 마이그레이션 lineup_poster 를 instagram-sync 배포보다 **먼저**(D-102 와 같은 이유). admin_sync_now 는 언제든(사이트 배포 전엔 부르는 곳이 없음). 오늘 4R 화성FS STARTING V 글(DgjX32YJnWf, 'other'로 처리됨)은 배포 뒤 기록을 '다시 시도'로 바꿔 다시 처리(완료, 위 상태 참고).
 
 ## D-102 | 2026-11-22 | NEXT MATCH 포스터 팝업 — 인스타 NEXT MATCH 글을 다음 경기에 연결, 경기 전날까지 홈 팝업 (C10)
 - **상태**: 채택, 운영 적용 (소유자 승인 2026-11-22 출처 A 인스타 + 범위. 2026-11-22~23 총괄 — 검토(인스타 동기화/DB/사이트, 확인 2건 → 1811ab2 반영) → 마이그레이션 next_match_poster → instagram-sync v10(32d243a, 4파일 저장소와 같음) → 사이트 1811ab2 운영 배포 dpl_AHs7fiVvdAFTKhp5hEsdaFqkJAtb. FIGMA_SYNC 기록)
