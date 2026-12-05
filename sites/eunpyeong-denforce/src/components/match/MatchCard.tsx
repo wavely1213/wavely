@@ -8,11 +8,13 @@ import { liveWindow } from "@/lib/live";
 import { matchLabel, matchVideoLinks } from "@/lib/match";
 import type { Match } from "@/types";
 import { LiveBadge, LiveButton } from "./Live";
+import { LivePeriod, LiveScoreOr } from "./LiveScore";
 import styles from "./MatchCard.module.css";
 
 /**
  * 메인 경기 띠의 한 칸 (리디자인 D-067, 검정 면). 결과: 스코어 + 결과 배지 + 득점 줄 + 있을 때만 영상 버튼(새 창).
  * 예정: 가운데 시각. 경기 당일(생중계 주소가 있고 킥오프 2시간 전부터) 라벨 옆 LIVE + '생중계 보기 ↗' (D-092 L1). 칸마다 가운데 정렬(수원식, 피그마 200:21536 / 200:21621): 라벨 → 대회 → 대진 → 날짜 → @경기장 + HOME → 득점 → 영상. 홈팀 왼쪽(BR-002), 홈경기만 HOME. 카드 전체가 아니라 대진 줄만 링크(버튼이 든 카드라서).
+ * 경기 중(킥오프부터, '결과 집계 중' 칸 포함) 스코어 줄이 있으면 가운데 시각 자리에 스코어(결과 배지 없음), 라벨 옆 전반/후반 등 (D-104).
  */
 export function MatchCard({ match, label, ourName, divided = false }: { match: Match; label: string; ourName: string; divided?: boolean }) {
   const { date, time } = formatKickoff(match.kickoff);
@@ -28,6 +30,7 @@ export function MatchCard({ match, label, ourName, divided = false }: { match: M
         <span className={styles.labelRow}>
           <span className={styles.label}>{label}</span>
           <LiveBadge window={live} />
+          {!finished && <LivePeriod matchId={match.id} kickoff={match.kickoff} />}
         </span>
         <CompetitionTag text={matchLabel(match)} surface="dark" />
       </div>
@@ -45,7 +48,15 @@ export function MatchCard({ match, label, ourName, divided = false }: { match: M
               {result && <ResultBadge result={result} />}
             </>
           ) : (
-            <strong className={styles.number}>{time}</strong>
+            <strong className={styles.number}>
+              {finished ? (
+                time
+              ) : (
+                <LiveScoreOr matchId={match.id} kickoff={match.kickoff} isHome={match.isHome}>
+                  {time}
+                </LiveScoreOr>
+              )}
+            </strong>
           )}
         </span>
         <span className={styles.team}>

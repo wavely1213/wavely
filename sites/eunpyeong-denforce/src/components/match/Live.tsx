@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isLive, msUntilChange, type LiveWindow } from "@/lib/live";
+import { msUntilPendingChange, pendingCount, RESULT_PENDING_LABEL } from "@/lib/match";
 import styles from "./Live.module.css";
 
 /**
@@ -102,4 +103,52 @@ export function LiveLink({
       {children}
     </Link>
   );
+}
+
+/**
+ * 앞에서부터 '결과 집계 중'(킥오프 + 2시간, 결과 입력 전)인 예정 경기 수 (D-104). kickoffs 는 가까운 순.
+ * useLive 와 같은 방식 — 처음 그림은 0(서버와 같음), 붙은 뒤 재고, 다음 킥오프 + 2시간 때 다시 잰다(최대 1분 간격).
+ * 결과 입력(종료)은 데이터 캐시(최대 몇 분) 뒤 반영 — 그때 서버가 후보를 다시 넘긴다.
+ */
+export function usePendingCount(kickoffs: string[]): number {
+  const [count, setCount] = useState(0);
+  // 배열은 그릴 때마다 새로 오므로 글자로 묶어 비교
+  const key = kickoffs.join("|");
+  useEffect(() => {
+    const list = key === "" ? [] : key.split("|");
+    let timer: number | undefined;
+    const tick = () => {
+      const now = Date.now();
+      setCount(pendingCount(list, now));
+      const ms = msUntilPendingChange(list, now);
+      if (ms !== null) timer = window.setTimeout(tick, Math.min(ms + 500, 60_000));
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [key]);
+  return count;
+}
+
+/**
+ * 서버가 미리 그린 모양 중 지금 맞는 것 — variants[n], n = '결과 집계 중' 경기 수 (D-104).
+ * 히어로 다음 홈경기 카드, 경기 띠가 쓴다. 처음 그림은 variants[0](서버와 같음)이라 킥오프 2시간 뒤에 연 화면은 붙은 뒤 한 번 바뀐다.
+ */
+export function PendingSwitch({ kickoffs, variants }: { kickoffs: string[]; variants: ReactNode[] }) {
+  const n = usePendingCount(kickoffs);
+  return <>{variants[Math.min(n, variants.length - 1)]}</>;
+}
+
+/** 경기일정 표 결과 칸 — 킥오프 2시간 뒤(결과 입력 전) '결과 집계 중', 그 전에는 children('-') */
+export function PendingText({ kickoff, className, children }: { kickoff: string; className?: string; children: ReactNode }) {
+  const n = usePendingCount([kickoff]);
+  return n > 0 ? <span className={className}>{RESULT_PENDING_LABEL}</span> : <>{children}</>;
+}
+
+/**
+ * 경기일정 표의 다음 경기 후보 행 (D-104) — 앞 후보가 '결과 집계 중'이 되면 그다음 행이 다음 경기(nextClassName).
+ * kickoffs 는 후보 전체(가까운 순), index 는 이 행의 자리. 처음 그림은 첫 후보가 다음 경기(서버와 같음).
+ */
+export function NextRow({ kickoffs, index, nextClassName, children }: { kickoffs: string[]; index: number; nextClassName: string; children: ReactNode }) {
+  const n = usePendingCount(kickoffs);
+  return <tr className={n === index ? nextClassName : undefined}>{children}</tr>;
 }

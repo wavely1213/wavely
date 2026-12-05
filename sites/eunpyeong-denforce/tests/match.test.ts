@@ -2,7 +2,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatKickoffFull } from "../src/lib/format.ts";
-import { crestInitial, crestInitialShort, teamNameSegments, venueNameSegments, groupByCompetition, hasMatchDetails, homeMatchItems, matchLabel, matchVideoLinks, scheduleEmptyLinks } from "../src/lib/match.ts";
+import {
+  crestInitial,
+  crestInitialShort,
+  teamNameSegments,
+  venueNameSegments,
+  groupByCompetition,
+  hasMatchDetails,
+  homeMatchItems,
+  matchLabel,
+  matchVideoLinks,
+  msUntilPendingChange,
+  NEXT_CANDIDATES,
+  pendingCount,
+  RESULT_PENDING_AFTER_MS,
+  RESULT_PENDING_LABEL,
+  scheduleEmptyLinks,
+} from "../src/lib/match.ts";
 import type { Match } from "../src/types/index.ts";
 
 const m = (id: string, competition: string, round = ""): Match => ({
@@ -36,6 +52,89 @@ test("homeMatchItems: 지난 1 + 다음 + 그다음 (3칸) / 지난 경기 없�
   assert.deepEqual(ids(homeMatchItems(f, [])), ["f1:지난 경기", "f2:지난 경기", "f3:지난 경기"]);
   assert.deepEqual(ids(homeMatchItems(f, u.slice(0, 1))), ["f1:지난 경기", "u1:다음 경기"]);
   assert.deepEqual(homeMatchItems([], []), []);
+});
+
+// 결과 없이 킥오프 2시간이 지난 경기는 다음 경기에서 빠진다 (D-104) — 2026-12-05 4R 화성FS 14:00 홈, 결과가 19:00 까지 안 들어옴
+const K4 = "2026-12-05T14:00:00+09:00";
+const K5 = "2026-12-13T15:00:00+09:00";
+const K6 = "2026-12-20T14:00:00+09:00";
+const at = (iso: string, plusMs = 0) => Date.parse(iso) + plusMs;
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const sched = (id: string, kickoff: string, isHome = true): Match => ({ ...m(id, "FK1"), kickoff, isHome, status: "scheduled", score: null });
+const r4 = sched("r4", K4);
+const r5 = sched("r5", K5, false);
+const r6 = sched("r6", K6);
+const done = (x: Match): Match => ({ ...x, status: "finished", score: { us: 2, them: 2 } });
+const kickoffs = (xs: Match[]) => xs.slice(0, NEXT_CANDIDATES).map((x) => x.kickoff);
+const ids = (xs: Array<{ match: Match; label: string }>) => xs.map((x) => `${x.match.id}:${x.label}`);
+/** 경기 띠가 그 시각에 고르는 칸 (MatchStrip + PendingSwitch 와 같은 계산) */
+const stripAt = (finished: Match[], upcoming: Match[], now: number) =>
+  ids(homeMatchItems(finished, upcoming, { pending: pendingCount(kickoffs(upcoming), now) }));
+/** 히어로가 그 시각에 고르는 다음 홈경기 (Hero + PendingSwitch 와 같은 계산, 후보는 getNextHomeMatches) */
+const heroAt = (upcoming: Match[], now: number) => {
+  const homes = upcoming.filter((x) => x.isHome).slice(0, NEXT_CANDIDATES);
+  return homes[pendingCount(kickoffs(homes), now)]?.id;
+};
+
+test("pendingCount: 킥오프 + 2시간부터 '결과 집계 중', 앞에서부터만 센다", () => {
+  assert.equal(RESULT_PENDING_AFTER_MS, 2 * HOUR);
+  assert.equal(pendingCount([K4, K5], at(K4, -HOUR)), 0);
+  assert.equal(pendingCount([K4, K5], at(K4)), 0);
+  assert.equal(pendingCount([K4, K5], at(K4, 2 * HOUR - MIN)), 0);
+  assert.equal(pendingCount([K4, K5], at(K4, 2 * HOUR - 1)), 0);
+  assert.equal(pendingCount([K4, K5], at(K4, 2 * HOUR)), 1);
+  assert.equal(pendingCount([K4, K5], at(K4, 5 * HOUR)), 1);
+  assert.equal(pendingCount([K4, K5], at(K5, 2 * HOUR)), 2);
+  assert.equal(pendingCount([], at(K4, 5 * HOUR)), 0);
+  // 날짜 오류 경기에서 멈춘다 (그 뒤 경기도 세지 않음)
+  assert.equal(pendingCount(["nope", K4], at(K4, 5 * HOUR)), 0);
+});
+
+test("msUntilPendingChange: 다음에 '결과 집계 중'이 되는 때까지, 없으면 null", () => {
+  assert.equal(msUntilPendingChange([K4, K5], at(K4)), 2 * HOUR);
+  assert.equal(msUntilPendingChange([K4, K5], at(K4, 2 * HOUR)), at(K5, 2 * HOUR) - at(K4, 2 * HOUR));
+  assert.equal(msUntilPendingChange([K4, K5], at(K5, 3 * HOUR)), null);
+  assert.equal(msUntilPendingChange([], at(K4)), null);
+  assert.equal(msUntilPendingChange(["nope"], at(K4)), null);
+});
+
+test("다음 홈경기(히어로): 킥오프 전 / +1시간 59분은 그 경기, +2시간부터 다음 홈경기, 결과가 들어와도 다음 홈경기", () => {
+  const upcoming = [r4, r5, r6];
+  assert.equal(heroAt(upcoming, at(K4, -3 * HOUR)), "r4");
+  assert.equal(heroAt(upcoming, at(K4, 119 * MIN)), "r4");
+  // 원정(r5)은 건너뛰고 다음 홈경기
+  assert.equal(heroAt(upcoming, at(K4, 2 * HOUR)), "r6");
+  assert.equal(heroAt(upcoming, at(K4, 5 * HOUR)), "r6");
+  // 결과 입력 뒤(서버 후보에서 빠짐) — 같은 시각에 같은 답
+  assert.equal(heroAt([r5, r6], at(K4, 5 * HOUR)), "r6");
+  assert.equal(heroAt([r5, r6], at(K4, 119 * MIN)), "r6");
+  // 남은 홈경기가 없으면 카드 없음
+  assert.equal(heroAt([r4, r5], at(K4, 2 * HOUR)), undefined);
+});
+
+test("경기 띠: +2시간부터 그 경기가 지난 경기 자리에 '결과 집계 중', 다음 경기는 그 뒤부터 / 결과가 들어오면 '지난 경기'", () => {
+  const f3 = { ...m("r3", "FK1"), kickoff: "2026-11-29T14:00:00+09:00" };
+  const upcoming = [r4, r5, r6];
+  assert.deepEqual(stripAt([f3], upcoming, at(K4, -HOUR)), ["r3:지난 경기", "r4:다음 경기", "r5:그다음 경기"]);
+  assert.deepEqual(stripAt([f3], upcoming, at(K4, 119 * MIN)), ["r3:지난 경기", "r4:다음 경기", "r5:그다음 경기"]);
+  assert.deepEqual(stripAt([f3], upcoming, at(K4, 2 * HOUR)), ["r4:결과 집계 중", "r5:다음 경기", "r6:그다음 경기"]);
+  assert.deepEqual(stripAt([f3], upcoming, at(K4, 5 * HOUR)), ["r4:결과 집계 중", "r5:다음 경기", "r6:그다음 경기"]);
+  // 결과가 들어옴 → 종료 경기
+  assert.deepEqual(stripAt([done(r4), f3], [r5, r6], at(K4, 5 * HOUR)), ["r4:지난 경기", "r5:다음 경기", "r6:그다음 경기"]);
+  // 두 경기 결과가 밀림 — 가장 최근 경기 하나만 지난 경기 자리
+  assert.deepEqual(stripAt([f3], upcoming, at(K5, 2 * HOUR)), ["r5:결과 집계 중", "r6:다음 경기"]);
+});
+
+test("경기 띠: 시즌 마지막 경기 결과가 안 들어오면 '결과 집계 중' + 최근 결과 (휴식기 3칸)", () => {
+  const f = [{ ...m("f1", "FK1") }, { ...m("f2", "FK1") }, { ...m("f3", "FK1") }];
+  assert.deepEqual(stripAt(f, [r4], at(K4, HOUR)), ["f1:지난 경기", "r4:다음 경기"]);
+  assert.deepEqual(stripAt(f, [r4], at(K4, 2 * HOUR)), ["r4:결과 집계 중", "f1:지난 경기", "f2:지난 경기"]);
+  assert.deepEqual(stripAt([], [r4], at(K4, 2 * HOUR)), ["r4:결과 집계 중"]);
+  // 같은 계산을 pending 숫자로 바로
+  assert.deepEqual(ids(homeMatchItems(f, [r4, r5, r6], { pending: 1 })), ["r4:결과 집계 중", "r5:다음 경기", "r6:그다음 경기"]);
+  assert.deepEqual(ids(homeMatchItems(f, [r4, r5, r6], { pending: 0 })), ids(homeMatchItems(f, [r4, r5, r6])));
+  assert.equal(RESULT_PENDING_LABEL, "결과 집계 중");
 });
 
 test("crestInitial: 팀 이름 앞 2글자", () => {

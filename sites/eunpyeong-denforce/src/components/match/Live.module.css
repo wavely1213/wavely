@@ -22,3 +22,14 @@
   border-radius: 50%;
   background: var(--c-black);
 }
+
+/* 경기 진행 '전반' / '하프타임' / … / '경기 종료' (D-104) — LIVE 배지 옆, 배지와 같은 kfa/label 글자, 색은 놓인 곳의 글자색 */
+.period {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  vertical-align: middle;
+}

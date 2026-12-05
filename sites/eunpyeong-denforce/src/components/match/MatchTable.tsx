@@ -7,32 +7,36 @@ import { liveWindow } from "@/lib/live";
 import { groupByCompetition, hasMatchDetails, matchVideoLinks } from "@/lib/match";
 import { getSiteContent } from "@/lib/repo";
 import type { Match } from "@/types";
-import { LiveBadge, LiveButton, NotLive } from "./Live";
+import { LiveBadge, LiveButton, NextRow, NotLive, PendingText } from "./Live";
+import { LivePeriod, LiveScoreOr } from "./LiveScore";
 import styles from "./MatchTable.module.css";
 
 /**
  * 경기일정/결과 표 (리디자인 2차 시안, 피그마 MatchTable Row 131:813) — 대회별로 표를 나눈다 (BR-011).
  * PC 5칸: 라운드 / 경기일정(날짜 + 시각) / 대진표([홈 이름 + 엠블럼 | vs | 엠블럼 + 원정 이름], 모든 행의 vs 가 같은 세로선) / 경기장소(HOME 배지 + 장소) / 결과.
  * 휴대폰 3칸(D-012): 일시(라운드, 월-일, 시각) / 대진(홈 줄, 원정 줄, 장소 줄 + HOME) / 결과.
- * 홈팀 왼쪽(위) (BR-002), HOME 배지는 홈경기만. nextId: 경기일정의 다음 경기 행(blue-tint).
+ * 홈팀 왼쪽(위) (BR-002), HOME 배지는 홈경기만. nextCandidates: 경기일정의 다음 경기 후보(가까운 순) — 결과 없이 킥오프 2시간이 지난 경기를 건너뛴 첫 후보 행이 blue-tint (D-104, 브라우저가 고름).
  * details: 경기결과 — 종료 경기 대진 아래 득점 줄과 [하이라이트] [다시보기](있을 때만, 새 창).
  * 경기 당일 LIVE (D-092 L2): 일시 칸 아래 LIVE 배지, '생중계 보기 ↗' 는 PC 결과 칸 / 휴대폰 장소 줄 아래.
  * 따로 줄(tr)을 두지 않고 대진 칸 안에 둔다: 휴대폰에서 라운드/장소 칸을 숨겨 colspan 이 맞지 않기 때문.
+ * 경기 중 실시간 스코어 (D-104): 스코어 줄이 있으면 결과 칸에 스코어(결과 상자 글자, 승무패 색 없음), LIVE 배지 옆 전반/후반 등.
+ * 킥오프 2시간 뒤(결과 입력 전) 결과 칸 '-' 대신 '결과 집계 중'.
  */
 export async function MatchTable({
   matches,
   details = false,
-  nextId,
+  nextCandidates = [],
   headingLevel = 2,
 }: {
   matches: Match[];
   details?: boolean;
-  nextId?: string;
+  nextCandidates?: Match[];
   /** 대회 이름 제목 단계 — 다른 제목('경기 결과') 아래에 둘 때 3 */
   headingLevel?: 2 | 3;
 }) {
   const ourName = (await getSiteContent())["site.name"];
   const Heading = headingLevel === 3 ? "h3" : "h2";
+  const nextKickoffs = nextCandidates.map((m) => m.kickoff);
   return groupByCompetition(matches).map((g, i) => (
     <section key={`${i}-${g.competition}`} className={styles.group}>
       <Heading className={styles.title}>{g.competition}</Heading>
@@ -59,7 +63,14 @@ export async function MatchTable({
         </thead>
         <tbody>
           {g.matches.map((m) => (
-            <MatchTableRow key={m.id} match={m} ourName={ourName} details={details} next={m.id === nextId} />
+            <MatchTableRow
+              key={m.id}
+              match={m}
+              ourName={ourName}
+              details={details}
+              nextIndex={nextCandidates.findIndex((c) => c.id === m.id)}
+              nextKickoffs={nextKickoffs}
+            />
           ))}
         </tbody>
       </table>
@@ -67,7 +78,20 @@ export async function MatchTable({
   ));
 }
 
-function MatchTableRow({ match, ourName, details, next }: { match: Match; ourName: string; details: boolean; next: boolean }) {
+function MatchTableRow({
+  match,
+  ourName,
+  details,
+  nextIndex,
+  nextKickoffs,
+}: {
+  match: Match;
+  ourName: string;
+  details: boolean;
+  /** 다음 경기 후보 중 이 행의 자리 (후보가 아니면 -1) */
+  nextIndex: number;
+  nextKickoffs: string[];
+}) {
   const { date, time } = formatKickoffFull(match.kickoff);
   const { home, away, score } = matchSides(match, ourName);
   const result = matchResult(match);
@@ -75,12 +99,14 @@ function MatchTableRow({ match, ourName, details, next }: { match: Match; ourNam
   const [year, rest] = [date.slice(0, 5), date.slice(5)];
   const live = liveWindow(match);
   const game = `${date} ${home} vs ${away}`;
+  const scheduled = match.status === "scheduled";
 
-  return (
-    <tr className={next ? styles.next : undefined}>
+  const cells = (
+    <>
       <td className={styles.round}>{match.round || "-"}</td>
       <td className={styles.when}>
-        {next && <span className="sr-only">다음 경기, </span>}
+        {/* 다음 경기 후보 행에만 — 다음 경기 행(.next)일 때만 읽힌다 */}
+        {nextIndex >= 0 && <span className={`sr-only ${styles.nextMark}`}>다음 경기, </span>}
         {/* 라운드 칸이 숨는 폭에서 일시 위에 라운드 — 없으면 PC 칸처럼 '-' (2차 시안 MatchTable Row 131:813) */}
         <span className={styles.mRound}>{match.round || "-"}</span>
         <span className={styles.date}>
@@ -90,6 +116,7 @@ function MatchTableRow({ match, ourName, details, next }: { match: Match; ourNam
         <span className={styles.time}>{time}</span>
         <span className={styles.live}>
           <LiveBadge window={live} />
+          {scheduled && <LivePeriod matchId={match.id} kickoff={match.kickoff} />}
         </span>
       </td>
       <td className={styles.versusCell}>
@@ -132,14 +159,26 @@ function MatchTableRow({ match, ourName, details, next }: { match: Match; ourNam
           </span>
         ) : (
           <>
+            {/* 스코어 줄이 있으면 '-' / '결과 집계 중' 대신 스코어. 생중계 버튼(PC)은 그 아래 */}
+            <LiveScoreOr matchId={match.id} kickoff={match.kickoff} isHome={match.isHome} className={`${styles.scoreBox} ${styles.liveScore}`}>
+              <NotLive window={live} liveClassName={styles.mOnly}>
+                <PendingText kickoff={match.kickoff} className={`${styles.noScore} ${styles.pending}`}>
+                  <span className={styles.noScore}>-</span>
+                </PendingText>
+              </NotLive>
+            </LiveScoreOr>
             <LiveButton window={live} className={`${styles.video} ${styles.pcOnly}`} game={game} />
-            <NotLive window={live} liveClassName={styles.mOnly}>
-              <span className={styles.noScore}>-</span>
-            </NotLive>
           </>
         )}
       </td>
-    </tr>
+    </>
+  );
+
+  if (nextIndex < 0) return <tr>{cells}</tr>;
+  return (
+    <NextRow kickoffs={nextKickoffs} index={nextIndex} nextClassName={styles.next}>
+      {cells}
+    </NextRow>
   );
 }
 

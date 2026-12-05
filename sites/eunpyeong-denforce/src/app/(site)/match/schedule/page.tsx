@@ -5,7 +5,7 @@ import { MatchTable } from "@/components/match/MatchTable";
 import { Placeholder } from "@/components/ui/Placeholder";
 import { SnsIcon } from "@/components/ui/SnsIcon";
 import { LEAGUE } from "@/config/league";
-import { scheduleEmptyLinks } from "@/lib/match";
+import { NEXT_CANDIDATES, scheduleEmptyLinks } from "@/lib/match";
 import { pageMetadata } from "@/lib/page-meta";
 import { getClubSettings, getSiteContent, getUpcomingMatches, isLiveData } from "@/lib/repo";
 import prose from "@/styles/prose.module.css";
@@ -23,8 +23,9 @@ export default async function SchedulePage() {
       <div className="container">
         {matches.length > 0 ? (
           <>
-            {/* 가장 가까운 예정 경기(원정 포함) 행은 blue-tint — 리디자인 2차 '다음 경기 행' */}
-            <MatchTable matches={matches} nextId={matches[0]?.id} />
+            {/* 가장 가까운 예정 경기(원정 포함) 행은 blue-tint — 리디자인 2차 '다음 경기 행'.
+                결과 없이 킥오프 2시간이 지난 경기는 건너뛴다 — 후보 중에서 브라우저가 고름 (D-104) */}
+            <MatchTable matches={matches} nextCandidates={matches.slice(0, NEXT_CANDIDATES)} />
             {isLiveData() && <p className={`${prose.note} ${prose.source}`}>자료: {LEAGUE.source}</p>}
           </>
         ) : (

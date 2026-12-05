@@ -9,6 +9,7 @@ import { liveWindow } from "@/lib/live";
 import { matchLabel } from "@/lib/match";
 import type { Match } from "@/types";
 import { LiveBadge, LiveButton, LiveLink } from "@/components/match/Live";
+import { LivePeriod, LiveScoreOr } from "@/components/match/LiveScore";
 import styles from "./NextMatchHero.module.css";
 
 /**
@@ -17,6 +18,7 @@ import styles from "./NextMatchHero.module.css";
  * 검정 카드의 왼쪽 반(홈팀 쪽, BR-002)이 파랑 — 경계는 VS 가운데를 지나는 사선, 그라데이션 없음.
  * 721 이상(태블릿, PC): 카드 전체 링크가 아니다 — 버튼 둘([오시는 길] [경기일정])만 링크. 카운트다운 없음.
  * 720 이하(휴대폰): 작은 띠(D-088, 줄 순서 D-089: 라벨 / 대회 / 대진 / 날짜 / 장소) — PhoneStrip. 카드 전체가 링크 하나(/match/schedule), 버튼 없음. 이 카드(.wide)는 휴대폰에서 숨김.
+ * 경기 중 실시간 스코어(D-104): 킥오프부터 스코어 줄이 있으면 날짜/시각 줄 자리에 '홈 n : m 원정', LIVE 배지 옆에 전반/후반 등. 킥오프 2시간 뒤에는 다음 홈경기로 넘어간다(Hero).
  */
 export function NextMatchHero({ match, ourName, texture }: { match: Match; ourName: string; texture?: string }) {
   const style = texture ? ({ "--nmh-texture": `url(${JSON.stringify(texture)})` } as CSSProperties) : undefined;
@@ -48,6 +50,7 @@ function WideCard({ match, ourName, textured, style }: Props) {
           NEXT HOME MATCH
         </h2>
         <LiveBadge window={live} />
+        <LivePeriod matchId={match.id} kickoff={match.kickoff} />
       </div>
       <div className={styles.teams}>
         <div className={styles.team}>
@@ -64,7 +67,9 @@ function WideCard({ match, ourName, textured, style }: Props) {
         </div>
       </div>
       <p className={styles.date}>
-        {date} {time}
+        <LiveScoreOr matchId={match.id} kickoff={match.kickoff} isHome={match.isHome}>
+          {date} {time}
+        </LiveScoreOr>
       </p>
       {/* 721 이상: 대회 태그 + @장소 + HOME 한 줄 (A 세로 압축, D-077). 휴대폰은 이 카드 대신 PhoneStrip */}
       <div className={styles.meta}>
@@ -109,6 +114,7 @@ function PhoneStrip({ match, ourName, textured, style }: Props) {
             NEXT HOME MATCH
           </span>
           <LiveBadge window={live} />
+          <LivePeriod matchId={match.id} kickoff={match.kickoff} />
         </span>
         <CompetitionTag text={matchLabel(match)} surface="dark" />
         <span className={styles.stripTeams}>
@@ -123,7 +129,9 @@ function PhoneStrip({ match, ourName, textured, style }: Props) {
           </span>
         </span>
         <span className={styles.stripDate}>
-          {date} {time}
+          <LiveScoreOr matchId={match.id} kickoff={match.kickoff} isHome={match.isHome}>
+            {date} {time}
+          </LiveScoreOr>
         </span>
         <span className={styles.venue}>
           {match.venue && <>@{match.venue}</>}

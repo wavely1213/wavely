@@ -24,7 +24,7 @@ import {
   getContentList,
   getFinishedMatches,
   getNews,
-  getNextHomeMatch,
+  getNextHomeMatches,
   getPlayersByPosition,
   getPostings,
   getSiteContent,
@@ -33,7 +33,7 @@ import {
   getUpcomingMatches,
   isLiveData,
 } from "@/lib/repo";
-import { homeMatchItems } from "@/lib/match";
+import { homeMatchItems, NEXT_CANDIDATES } from "@/lib/match";
 import { sitePreviewMeta } from "@/lib/og-metadata";
 import { clubJsonLd, jsonLdString } from "@/lib/seo";
 import { instagramTiles } from "@/lib/postings";
@@ -49,7 +49,8 @@ export async function generateMetadata(): Promise<Metadata> {
 // → 선수단(검정 면) → INSTAGRAM → 바로가기. 휴대폰은 리그 순위가 구단 소식보다 먼저(HomeColumns). 빈 섹션은 숨긴다.
 export default async function HomePage() {
   const [nextHome, finished, upcoming, news, groups, sponsors, settings, standings, c, quickLinks, postings] = await Promise.all([
-    getNextHomeMatch(),
+    // 다음 홈경기 후보 — 결과 없이 킥오프 2시간이 지난 경기는 브라우저가 건너뛴다 (D-104)
+    getNextHomeMatches(NEXT_CANDIDATES),
     getFinishedMatches(),
     getUpcomingMatches(),
     getNews(),
@@ -74,7 +75,8 @@ export default async function HomePage() {
     sameAs: snsLinks(settings).map((s) => s.href),
   });
 
-  const matchItems = homeMatchItems(finished, upcoming);
+  // 경기 띠가 비는지 — '결과 집계 중'으로 칸이 옮겨도 칸 수는 0 이 되지 않는다
+  const hasMatchItems = homeMatchItems(finished, upcoming).length > 0;
   // 은평 경기 하이라이트 최신 4개 (D-091) — 없으면 줄째 숨김
   const highlights = matchHighlights(finished, c["site.name"], 4);
   // INSTAGRAM 게시물 아래 릴스 6칸 (D-095) — 구단영상 중 인스타 릴스
@@ -93,9 +95,9 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <Hero nextHome={nextHome} content={heroContent(c)} ourName={ourName} />
 
-      {matchItems.length > 0 && (
+      {hasMatchItems && (
         <MatchBand title={c["home.section.matches"]}>
-          <MatchStrip items={matchItems} ourName={ourName} />
+          <MatchStrip finished={finished} upcoming={upcoming} ourName={ourName} />
         </MatchBand>
       )}
 

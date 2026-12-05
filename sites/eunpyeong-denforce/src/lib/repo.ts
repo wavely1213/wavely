@@ -96,9 +96,12 @@ export async function getFinishedMatches(): Promise<Match[]> {
   return (await getMatches()).filter((m) => m.status === "finished").reverse();
 }
 
-/** BR-003: 날짜가 아니라 상태값으로 판단 */
-export async function getNextHomeMatch(): Promise<Match | undefined> {
-  return (await getUpcomingMatches()).find((m) => m.isHome);
+/**
+ * BR-003: 날짜가 아니라 상태값으로 판단 — 다음 홈경기 후보(예정 홈경기, 가까운 순) count 개.
+ * 결과 없이 킥오프 2시간이 지난 경기를 건너뛰는 것은 브라우저가 한다 (D-104, 캐시 때문에 서버는 '지금'을 재지 않는다)
+ */
+export async function getNextHomeMatches(count: number): Promise<Match[]> {
+  return (await getUpcomingMatches()).filter((m) => m.isHome).slice(0, count);
 }
 
 async function getAllStandings(): Promise<StandingRow[]> {

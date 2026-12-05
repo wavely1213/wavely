@@ -78,6 +78,11 @@ h3.title {
   color: var(--c-text);
 }
 
+/* 다음 경기 후보 행의 숨김 글자 '다음 경기, ' — 다음 경기 행일 때만 (D-104, 후보는 브라우저가 고름) */
+tr:not(.next) .nextMark {
+  display: none;
+}
+
 /* 경기일정: 날짜 kfa/body-s text, 시각 kfa/caption text-sub (아래 줄) */
 .date,
 .time {
@@ -103,9 +108,12 @@ h3.title {
   display: none;
 }
 
-/* LIVE 배지 (D-092 L2) — 일시 칸 시각 아래, 사이 space/2xs. 비어 있으면 자리 없음 */
+/* LIVE 배지 (D-092 L2) + 경기 진행 '후반' 등 (D-104) — 일시 칸 시각 아래, 사이 space/2xs. 좁으면 진행이 다음 줄. 비어 있으면 자리 없음 */
 .live {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
 }
 
 .live:not(:empty) {
@@ -169,6 +177,14 @@ h3.title {
   color: var(--c-text-sub);
 }
 
+/* '결과 집계 중' (D-104) — kfa/caption, 좁은 휴대폰 결과 칸(64)에서는 '결과 / 집계 중' 두 줄 */
+.pending {
+  display: inline-block;
+  font-size: 12px;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
 /* 결과 상자(ResultBadge box) — kfa/badge 20 Bold, 패딩 space/2xs space/xs, radius/s, D-013 색 */
 .scoreBox {
   display: inline-block;
@@ -194,6 +210,15 @@ h3.title {
 .L {
   background: var(--c-loss-tint);
   color: var(--c-loss);
+}
+
+/* 경기 중 실시간 스코어 (D-104) — 결과 상자 글자 그대로, 승무패 색 없음. 생중계 버튼(PC)은 아래 줄 */
+.liveScore {
+  display: block;
+}
+
+.liveScore + .video {
+  margin-top: var(--space-xs);
 }
 
 /* 경기결과: 대진 아래 득점 줄(kfa/caption, '득점' text-sub) + 영상 버튼(높이 44, line 테두리, radius/s), 가운데 */
