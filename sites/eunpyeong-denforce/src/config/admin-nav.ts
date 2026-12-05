@@ -29,6 +29,8 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "경기",
     items: [
       { href: "/admin/matches", label: "경기" },
+      // 경기장에서 휴대폰으로 지금 점수/구간, 끝나면 결과로 저장 (D-104)
+      { href: "/admin/live", label: "실시간 점수" },
       { href: "/admin/standings", label: "리그순위" },
       // 상대팀 엠블럼 — 코드 기본값 + 관리자 업로드 (D-094, I-048)
       { href: "/admin/crests", label: "상대팀 엠블럼" },

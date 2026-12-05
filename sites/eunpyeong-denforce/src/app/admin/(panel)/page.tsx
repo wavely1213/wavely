@@ -236,9 +236,15 @@ async function Dashboard() {
           <section className={styles.panel}>
             <div className={local.panelHead}>
               <h2 className={styles.panelTitle}>다음 경기</h2>
-              <Link href="/admin/matches" className={local.more}>
-                전체 →
-              </Link>
+              <span className={local.headLinks}>
+                {/* 경기 날 경기장에서 바로 (D-104) */}
+                <Link href="/admin/live" className={local.more}>
+                  실시간 점수 →
+                </Link>
+                <Link href="/admin/matches" className={local.more}>
+                  전체 →
+                </Link>
+              </span>
             </div>
             {upcoming.data && upcoming.data.length > 0 ? (
               <ul className={local.list}>

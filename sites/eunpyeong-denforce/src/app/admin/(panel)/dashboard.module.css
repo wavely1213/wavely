@@ -24,6 +24,12 @@
   text-decoration: underline;
 }
 
+/* 머리 오른쪽 바로가기 둘 (다음 경기: 실시간 점수 / 전체) */
+.headLinks {
+  display: flex;
+  gap: 12px;
+}
+
 .note {
   margin-top: 14px;
   font-size: 13px;
