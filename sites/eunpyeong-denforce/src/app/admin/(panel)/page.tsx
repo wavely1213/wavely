@@ -2,17 +2,21 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "@/components/admin/AdminLink";
 import { AdminLoading, PageTitle } from "@/components/admin/PageTitle";
+import { SyncNowPanel, type SyncRowView } from "@/components/admin/SyncNowPanel";
 import styles from "@/components/admin/admin.module.css";
 import { ADMIN_PAGE_MAP } from "@/config/admin-pages";
 import { PRIVACY_PAGE_ENABLED } from "@/config/site";
 import { NEWS_CATEGORY_LABEL } from "@/data/news";
 import { POSTING_PLATFORM_LABEL } from "@/data/postings";
+import { formatKstDateTime } from "@/lib/admin/accounts";
 import { instagramAlerts, kflAlerts, numberAlerts, reviewAlerts, rosterAlerts, siteGapAlerts, sortAlerts, type AdminAlert, type AlertLevel } from "@/lib/admin/alerts";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { adminUserIds } from "@/lib/admin/review";
 import { isPendingReview } from "@/lib/admin/roles";
+import { SYNC_JOBS } from "@/lib/admin/sync-now";
 import { formatKickoff, formatPostDate } from "@/lib/format";
 import type { NewsCategory, PostingPlatform } from "@/types";
+import { runSyncNow } from "./actions";
 import local from "./dashboard.module.css";
 
 export const metadata: Metadata = { title: "대시보드" };
@@ -75,6 +79,21 @@ async function kflAlertsFor(supabase: Awaited<ReturnType<typeof requireAdminPage
     leagues: (leagues.data ?? []).map((l) => ({ season: l.season, statsLive: l.stats_live })),
     now,
   });
+}
+
+type SyncStateRow = { last_run_at: string | null; last_ok_at: string | null; last_error: string | null };
+
+/** 자동 동기화 (D-103) — 서버 함수마다 실행 상태 한 줄(id=1, 관리자 읽기 RLS). 못 읽은 표는 '불러오지 못함' */
+async function SyncSection({ supabase }: { supabase: Awaited<ReturnType<typeof requireAdminPage>>["supabase"] }) {
+  const states = await Promise.all(
+    SYNC_JOBS.map((j) => supabase.from(j.stateTable).select("last_run_at, last_ok_at, last_error").eq("id", 1).maybeSingle<SyncStateRow>()),
+  );
+  const at = (iso: string | null | undefined, failed: boolean) => (failed ? "불러오지 못함" : iso ? formatKstDateTime(iso) : "아직 없음");
+  const rows: SyncRowView[] = SYNC_JOBS.map((j, i) => {
+    const { data, error } = states[i];
+    return { job: j.job, label: j.label, lastRun: at(data?.last_run_at, Boolean(error)), lastOk: at(data?.last_ok_at, Boolean(error)), lastError: data?.last_error ?? null };
+  });
+  return <SyncNowPanel rows={rows} action={runSyncNow} />;
 }
 
 /** 오늘 날짜 (한국 시간, YYYY-MM-DD) */
@@ -318,6 +337,8 @@ async function Dashboard() {
           </section>
         </div>
       </div>
+
+      <SyncSection supabase={supabase} />
 
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>페이지별 고치는 곳</h2>
