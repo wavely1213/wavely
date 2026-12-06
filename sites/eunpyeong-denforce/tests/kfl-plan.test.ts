@@ -330,6 +330,19 @@ test("planResult: 몰수(108 #28) → 스코어만, 출전 기록 없음", () =>
   assert.equal("scorers" in p.match, false);
 });
 
+test("planResult: 명단 있는 몰수(116 #10 홈팀 몰수승) → 3:0 만, 출전 기록 없음", () => {
+  const s = sheet108("rec116_g10.html");
+  const check = checkSheet(s, { gameNumber: 10, season: "2026-27", ourFedName: "서울은평덴포스", opponentFedName: "화성FS", listScore: [3, 0], us: "home" });
+  assert.deepEqual(check.failures, []);
+  const p = planResult(base(s, { check, match: siteMatch("m", "2026-12-05T05:00:00Z") }));
+  assert.equal(p.action, "apply");
+  if (p.action !== "apply") return;
+  assert.deepEqual(p.appearances, { upsert: [], remove: [] });
+  assert.deepEqual([p.match.status, p.match.scoreUs, p.match.scoreThem], ["finished", 3, 0]);
+  assert.ok(p.notes.includes(NOTE.forfeit));
+  assert.equal("scorers" in p.match, false);
+});
+
 test("planResult: 득점자는 골 줄이 모두 연결일 때만 (live=false 면 나중에)", () => {
   const s = sheet108("rec108_g1.html");
   const p = planResult(base(s, { live: false }));

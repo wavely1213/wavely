@@ -125,7 +125,10 @@ export function parseSheet(html: string): KflSheet {
 
   const gameNo = headerValue(cells, "경기번호");
   const hasPlayers = home.players.length + away.players.length > 0;
-  const forfeit = !hasPlayers && /몰수/.test(`${home.remark} ${away.remark}`);
+  // 몰수: 비고에 '몰수' + (선수 줄 없음 또는 두 팀 모두 골/자책골 기록 없음). 명단만 올리고 경기 전에 몰수가 된 기록지가 있다
+  // (2026-27 #10 '홈팀 몰수승' — 명단 있음, 골 없음, 합계 3:0). 골이 적힌 기록지는 몰수 문구가 있어도 몰수로 보지 않는다(검산으로 확인 필요)
+  const noGoals = [...home.players, ...away.players].every((p) => p.goals.length === 0 && p.ownGoals.length === 0);
+  const forfeit = /몰수/.test(`${home.remark} ${away.remark}`) && (!hasPlayers || noGoals);
   return {
     title: headerValue(cells, "대회명") ?? "",
     gameNumber: gameNo && /^\d+$/.test(gameNo) ? Number(gameNo) : null,

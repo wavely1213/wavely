@@ -55,6 +55,23 @@ test("몰수(28): 선수 줄 0 + 비고 '몰수' → forfeit, 점수는 합계 0
   assert.match(s.home.remark + s.away.remark, /몰수/);
 });
 
+test("몰수(116 #10): 명단은 있고 골이 없는 '홈팀 몰수승' 기록지도 forfeit, 점수는 합계 3 : 0", () => {
+  const s = sheet("rec116_g10");
+  assert.deepEqual([s.forfeit, s.hasPlayers, s.home.total, s.away.total, s.home.players.length, s.away.players.length], [true, true, 3, 0, 14, 14]);
+  assert.deepEqual(s.periods, { first: [3, 0], second: [0, 0], extra: null, pk: null });
+  assert.equal(isFinished({ score: [3, 0] }, s), true);
+  // 몰수라 '합계 = 골' 검산 예외 — 운영에서 '합계와 골 수가 다름 (합계 3:0, 골 0:0)' 으로 멈췄던 기록지
+  const c = { gameNumber: 10, season: "2026-27", ourFedName: "서울은평덴포스", opponentFedName: "화성FS", listScore: [3, 0] as [number, number], us: "home" as const };
+  assert.deepEqual(checkSheet(s, c), { failures: [], notes: [] });
+});
+
+test("몰수 문구가 있어도 골이 적힌 기록지는 몰수가 아님 (검산으로 확인 필요)", () => {
+  const html = fx("rec108_g1").replace(/(<td class="record_title_bg4">비<br \/>고<\/td><td colspan="21"[^>]*>)(<\/td>)/, "$1홈팀 몰수패$2");
+  const s = parseSheet(html);
+  assert.match(s.home.remark + s.away.remark, /몰수/);
+  assert.deepEqual([s.forfeit, s.hasPlayers], [false, true]);
+});
+
 test("club id 없이 받은 기록지(43_min) → 선수 표 없음, 미진행(116_g1) → 끝나지 않음", () => {
   const min = sheet("rec108_g43_min");
   assert.deepEqual([min.hasPlayers, min.forfeit, min.home.total, min.away.total], [false, false, 7, 5]);
