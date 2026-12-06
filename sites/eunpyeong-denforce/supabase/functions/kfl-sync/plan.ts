@@ -364,25 +364,41 @@ export function nextCheckAt(g: CheckTiming, now: Date): NextCheck {
 export const LIST_POLL_AFTER_MS = 90 * MINUTE;
 /** kickoff 뒤 이때까지 예약 실행(:07, :37) 차례마다. 그 뒤는 하루 한 번 일정표 전체 읽기가 맡는다 */
 export const LIST_POLL_UNTIL_MS = 12 * HOUR;
-/** 오늘(서울) 연맹 요청이 이만큼이면 다른 팀 결과 확인을 멈춘다 — 남은 몫은 우리 경기 30분 확인(WAIT_FAST_DAY_MAX)과 일정표 전체 */
-export const LIST_POLL_DAY_MAX = 30;
+/** kickoff 뒤 이때부터는 한 시간에 한 번(정시 뒤 30분 안의 차례, 예약 :07)만 — 늦게 올라오는 날(8시간)도 하루 몫 안에 */
+export const LIST_POLL_HOURLY_AFTER_MS = 6 * HOUR;
+/** 서울 0시~이 시각 전에는 읽지 않는다 — 밤사이 게시분은 06시 뒤 일정표 전체 읽기가 맡는다(다음 날 몫을 밤에 쓰지 않게) */
+export const LIST_POLL_QUIET_UNTIL_HOUR = 6;
+/**
+ * 오늘(서울) 다른 팀 결과 확인 요청 수 상한 — kfl_sync_state.poll_count 로 따로 센다.
+ * 우리 경기 30분 확인(WAIT_FAST_DAY_MAX)은 이 요청을 빼고 센다(D-105 리뷰: 같이 세면 우리 확인이 일찍 3시간 간격으로 떨어짐)
+ */
+export const LIST_POLL_DAY_MAX = 16;
 
-export type PollGame = { kickoff: string; homeScore: number | null; awayScore: number | null; listPage: number };
+export type PollGame = { kickoff: string; homeScore: number | null; awayScore: number | null; listPage: number; isOurs: boolean; fails: number };
 
 /**
- * 끝났을 텐데 일정표 스코어가 아직 없는 경기(우리 경기 포함)의 쪽 — 작은 쪽부터, 중복 없이.
+ * 이 경기 때문에 지금 그 일정표 쪽을 다시 읽어야 하나 — 끝났을 텐데 스코어가 아직 없는 다른 팀 경기.
+ * 우리 경기는 확인 차례(next_check_at, D-104)가 맡는다(실패 미룸을 건너뛰지 않게). fails > 0 = 저장된 쪽에서 사라짐(일정 변경) → 다음 전체 읽기까지 쉰다
+ */
+export function resultPollDue(g: PollGame, now: Date): boolean {
+  if (g.isOurs || g.fails > 0) return false;
+  if (g.homeScore !== null || g.awayScore !== null) return false;
+  const kick = Date.parse(g.kickoff);
+  if (!Number.isFinite(kick)) return false;
+  const t = now.getTime();
+  if (t < kick + LIST_POLL_AFTER_MS || t >= kick + LIST_POLL_UNTIL_MS) return false;
+  if (new Date(t + 9 * HOUR).getUTCHours() < LIST_POLL_QUIET_UNTIL_HOUR) return false;
+  if (t >= kick + LIST_POLL_HOURLY_AFTER_MS && now.getUTCMinutes() >= 30) return false;
+  return true;
+}
+
+/**
+ * 지금 다시 읽을 일정표 쪽 — 작은 쪽부터, 중복 없이.
  * 순위(BR-034)가 다음 날 일정표 전체 읽기를 기다리지 않게 (2026-12-06 강원 2:3 노원이 8시간 늦게 반영)
  */
 export function resultPollPages(games: PollGame[], now: Date): number[] {
-  const t = now.getTime();
   const pages = new Set<number>();
-  for (const g of games) {
-    if (g.homeScore !== null || g.awayScore !== null) continue;
-    const kick = Date.parse(g.kickoff);
-    if (!Number.isFinite(kick)) continue;
-    if (t < kick + LIST_POLL_AFTER_MS || t >= kick + LIST_POLL_UNTIL_MS) continue;
-    pages.add(g.listPage);
-  }
+  for (const g of games) if (resultPollDue(g, now)) pages.add(g.listPage);
   return [...pages].sort((a, b) => a - b);
 }
 

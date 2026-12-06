@@ -9,12 +9,15 @@ import {
   linkMatch,
   LIST_POLL_AFTER_MS,
   LIST_POLL_DAY_MAX,
+  LIST_POLL_HOURLY_AFTER_MS,
+  LIST_POLL_QUIET_UNTIL_HOUR,
   LIST_POLL_UNTIL_MS,
   matchPlayers,
   nextCheckAt,
   NOTE,
   planResult,
   planStandings,
+  resultPollDue,
   resultPollPages,
   scorersText,
   standingsFromGames,
@@ -507,33 +510,56 @@ test("시드 SQL 의 116 대회명 = LEAGUE.currentCompetition", () => {
   assert.match(seed, new RegExp(`\\(116, 10, '2026-27', '${current}'`));
 });
 
-test("resultPollPages: 킥오프 90분 뒤 ~ 12시간 전, 스코어 빈 경기의 쪽만 (작은 쪽부터, 중복 없음)", () => {
+test("resultPollPages: 킥오프 90분 뒤 ~ 12시간 전, 스코어 빈 다른 팀 경기의 쪽만 (작은 쪽부터, 중복 없음)", () => {
   assert.equal(LIST_POLL_AFTER_MS, 90 * 60_000);
   assert.equal(LIST_POLL_UNTIL_MS, 12 * 3_600_000);
-  const g = (kickoff: string, listPage: number, score: [number, number] | null = null) => ({ kickoff, listPage, homeScore: score?.[0] ?? null, awayScore: score?.[1] ?? null });
-  const k = "2026-12-06T05:00:00Z";
+  assert.equal(LIST_POLL_HOURLY_AFTER_MS, 6 * 3_600_000);
+  assert.equal(LIST_POLL_QUIET_UNTIL_HOUR, 6);
+  const g = (kickoff: string, listPage: number, score: [number, number] | null = null, over: { isOurs?: boolean; fails?: number } = {}) => ({
+    kickoff,
+    listPage,
+    homeScore: score?.[0] ?? null,
+    awayScore: score?.[1] ?? null,
+    isOurs: over.isOurs ?? false,
+    fails: over.fails ?? 0,
+  });
   const at = (iso: string) => new Date(iso);
-  // 경계: 90분 전 X, 90분 O, 12시간 직전 O, 12시간 X
-  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T06:29:59Z")), []);
-  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T06:30:00Z")), [1]);
-  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T16:59:59Z")), [1]);
-  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T17:00:00Z")), []);
-  // 스코어가 있으면 읽지 않음, 날짜가 깨진 줄은 건너뜀
-  assert.deepEqual(resultPollPages([g(k, 1, [2, 3]), g("bad", 2)], at("2026-12-06T08:00:00Z")), []);
-  // 2026-12-06 22:10 KST: 11번(1쪽, 14:00) 스코어 없음 + 12번(2쪽, 20:30) 스코어 없음 + 지난 경기 → [1, 2]
+  // 08:00 KST 킥오프 — 경계: 90분 전 X, 90분 O / 6시간 전까지 30분 차례마다, 그 뒤는 정시 뒤 30분 안의 차례만 / 12시간 X
+  const k = "2026-12-05T23:00:00Z";
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T00:29:59Z")), []);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T00:30:00Z")), [1]);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T04:59:59Z")), [1]);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T05:29:59Z")), [1]);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T05:30:00Z")), []);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T05:37:00Z")), []);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T10:07:00Z")), [1]);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T10:59:59Z")), []);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T11:00:00Z")), []);
+  // 20:30 KST 킥오프 — 서울 0~6시는 읽지 않는다(06시 뒤 전체 읽기가 맡음), 6시부터 12시간 전까지 다시
+  const n = "2026-12-06T11:30:00Z";
+  assert.deepEqual(resultPollPages([g(n, 2)], at("2026-12-06T14:37:00Z")), [2]);
+  assert.deepEqual(resultPollPages([g(n, 2)], at("2026-12-06T15:00:00Z")), []);
+  assert.deepEqual(resultPollPages([g(n, 2)], at("2026-12-06T20:59:59Z")), []);
+  assert.deepEqual(resultPollPages([g(n, 2)], at("2026-12-06T21:07:00Z")), [2]);
+  assert.deepEqual(resultPollPages([g(n, 2)], at("2026-12-06T23:07:00Z")), [2]);
+  // 스코어가 있으면, 날짜가 깨진 줄, 우리 경기(확인 차례가 맡음), 저장된 쪽에서 사라진 경기(fails > 0)는 읽지 않음
+  assert.deepEqual(resultPollPages([g(k, 1, [2, 3]), g("bad", 2)], at("2026-12-06T02:00:00Z")), []);
+  assert.deepEqual(resultPollPages([g(k, 1, null, { isOurs: true }), g(k, 2, null, { fails: 1 })], at("2026-12-06T02:00:00Z")), []);
+  assert.equal(resultPollDue(g(k, 3), at("2026-12-06T02:00:00Z")), true);
+  // 2026-12-06 22:10 KST: 11번(1쪽, 14:00) 스코어 없음 + 12번(2쪽, 20:30) 스코어 없음 + 지난 경기 + 우리 10번(1쪽, 반영됨) → [1, 2]
   const day = [
     g("2026-11-29T05:00:00Z", 1, [2, 1]),
-    g("2026-12-05T05:00:00Z", 1, [3, 0]),
+    g("2026-12-05T05:00:00Z", 1, [3, 0], { isOurs: true }),
     g("2026-12-06T05:00:00Z", 1),
     g("2026-12-06T11:30:00Z", 2),
     g("2026-12-12T05:00:00Z", 2),
   ];
   assert.deepEqual(resultPollPages(day, at("2026-12-06T13:10:00Z")), [1, 2]);
   // 같은 쪽 두 경기 → 한 번, 순서는 쪽 번호
-  assert.deepEqual(resultPollPages([g("2026-12-06T11:30:00Z", 3), g(k, 1), g("2026-12-06T06:00:00Z", 1)], at("2026-12-06T13:10:00Z")), [1, 3]);
+  assert.deepEqual(resultPollPages([g("2026-12-06T11:30:00Z", 3), g("2026-12-06T05:00:00Z", 1), g("2026-12-06T06:00:00Z", 1)], at("2026-12-06T13:10:00Z")), [1, 3]);
 });
 
-test("다른 팀 결과 확인 예산: 우리 경기 30분 확인(WAIT_FAST_DAY_MAX)보다 먼저 멈추고, 하루 상한 안", () => {
-  assert.ok(LIST_POLL_DAY_MAX < WAIT_FAST_DAY_MAX);
-  assert.ok(LIST_POLL_DAY_MAX <= MAX_PER_DAY - 20);
+test("다른 팀 결과 확인 예산: 따로 세어 우리 경기 30분 확인(WAIT_FAST_DAY_MAX)과 합쳐도 하루 상한 안 (3시간 확인 몫 남김)", () => {
+  assert.ok(WAIT_FAST_DAY_MAX + LIST_POLL_DAY_MAX <= MAX_PER_DAY - 4);
+  assert.ok(LIST_POLL_DAY_MAX >= 12, "늦게 올라오는 날(8시간) 한 쪽: 30분 9번 + 1시간 2~3번");
 });

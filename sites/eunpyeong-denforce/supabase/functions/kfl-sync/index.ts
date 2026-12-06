@@ -1,6 +1,6 @@
 // 연맹 결과기록지 자동 수집 (D-082, 명세 docs/KFL_RECORDS_SPEC.md 2.4) — Supabase 예약 실행(pg_cron)이 30분마다 부른다. AI 를 쓰지 않는다.
 // 하루 한 번 일정표 전체(45경기 스코어 → kfl_games, 순위 standings) + 구단 페이지 명단, 그리고 확인할 때가 된 우리 경기의 결과기록지,
-// 끝났을 텐데 스코어가 빈 경기의 일정표 쪽(다른 팀 결과 → 순위, D-105)
+// 끝났을 텐데 스코어가 빈 다른 팀 경기의 일정표 쪽(→ 순위, D-105. 요청 수는 poll_count 로 따로 세어 우리 경기 30분 확인 몫을 줄이지 않는다)
 // → 검산 → match_appearances / matches / kfl_games. 쓰기는 서버 키로만(D-065). 호출 확인: x-sync-secret = Vault kfl_sync_secret.
 // 본문 { "dry": true } 이면 읽기와 계획만 하고 요청 수 말고는 쓰지 않은 채 계획 JSON 을 돌려준다(첫 배포 확인용).
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
@@ -17,6 +17,7 @@ import {
   planStandings,
   prependNote,
   RECHECKS,
+  resultPollDue,
   resultPollPages,
   standingsFromGames,
   type Appearance,
@@ -151,6 +152,10 @@ Deno.serve(async (req) => {
 
   const today = seoulDay(startedAt);
   const dayCount = state.req_day === today ? Number(state.req_count ?? 0) : 0;
+  /** 오늘 요청 중 다른 팀 결과 확인(D-105) 몫 — req_count 에 들어 있고, 따로도 센다 */
+  const pollDayCount = state.req_day === today ? Number(state.poll_count ?? 0) : 0;
+  /** 이번 실행의 다른 팀 결과 확인 요청 수 */
+  let pollRun = 0;
   const fetcher = new Fetcher({ fetch: (u, i) => fetch(u, i), now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), dayCount, startedAt });
   const warnings: string[] = [];
   const plan: Record<string, unknown> = { dry, games: 0, ours: 0, actions: [] as unknown[] };
@@ -172,7 +177,7 @@ Deno.serve(async (req) => {
   const finish = async (extra: Record<string, unknown>) => {
     const reqCount = dayCount + fetcher.count;
     if (dry) {
-      await db.from("kfl_sync_state").update({ req_day: today, req_count: reqCount }).eq("id", 1);
+      await db.from("kfl_sync_state").update({ req_day: today, req_count: reqCount, poll_count: pollDayCount + pollRun }).eq("id", 1);
       return;
     }
     await db
@@ -182,6 +187,7 @@ Deno.serve(async (req) => {
         last_run_at: nowIso,
         req_day: today,
         req_count: reqCount,
+        poll_count: pollDayCount + pollRun,
         // 요청 실패가 한 번이라도 있었으면 0 으로 되돌리지 않는다
         fail_streak: requestFailed ? failStreak : fetcher.anyOk ? 0 : failStreak,
         last_warning: warnings.length ? warnings.join(" / ").slice(0, 500) : null,
@@ -262,6 +268,8 @@ Deno.serve(async (req) => {
           home_score: hs,
           away_score: as,
           is_ours: isOurs,
+          // 다른 팀 경기: 저장된 쪽에서 사라졌던 표시(결과 확인을 쉼)를 다시 보이면 푼다. 우리 경기 fails 는 확인 차례(D-104) 몫이라 그대로
+          ...(old && !isOurs && old.fails > 0 ? { fails: 0 } : {}),
         };
         // 연맹 팀 이름 변경 경고 (사이트 이름, fed_name 은 바꾸지 않는다)
         for (const [club, fedName] of [
@@ -382,8 +390,8 @@ Deno.serve(async (req) => {
           continue;
         }
         const timing = { kickoff: g.kickoff, appliedHash: g.applied_hash, rechecksLeft: g.rechecks_left, fails: 0, note: g.note };
-        /** 대기 중 다음 확인 — 이 경기 요청까지 센 오늘 요청 수로 30분/3시간을 가른다 (D-104) */
-        const waitNext = () => nextCheckAt({ ...timing, dayRequests: dayCount + fetcher.count }, now);
+        /** 대기 중 다음 확인 — 이 경기 요청까지 센 오늘 요청 수(다른 팀 결과 확인 몫은 뺀다, D-105)로 30분/3시간을 가른다 (D-104) */
+        const waitNext = () => nextCheckAt({ ...timing, dayRequests: dayCount - pollDayCount + fetcher.count - pollRun }, now);
         /** 지난번 모양 오류(error)였다가 정상으로 읽히면 상태를 되돌린다 */
         // 모양 오류(error)에서 회복: 경기 메모가 있으면(확인할 것이 남음) review, 반영된 경기면 recorded, 아니면 waiting
         // (오류 전 상태를 따로 두지 않으므로 메모로 판단 — 총괄 검증 be02f9b: 메모 있는 review 가 recorded/waiting 으로 떨어지지 않게)
@@ -490,6 +498,8 @@ Deno.serve(async (req) => {
         if (!(e instanceof KflShapeError)) throw e;
         // 모양이 바뀜 — 그 경기만 오류로, 일부만 반영하지 않는다
         finalState.shape_error_at = nowIso;
+        // 일정표 쪽이 안 읽혔으면(기록지가 아니라) 일정표 모양 오류 — 이번 실행은 다른 팀 결과 확인(같은 쪽 다시 요청)과 순위를 건너뛴다
+        if (!pages.has(g.list_page)) listShapeError = true;
         const fails = Math.min(g.fails + 1, 99);
         const n = nextCheckAt({ kickoff: g.kickoff, appliedHash: g.applied_hash, rechecksLeft: g.rechecks_left, fails, note: g.note }, now);
         touch(g.game_number, { state: "error", fails, next_check_at: n.nextCheckAt, note: prependNote(g.note, [`연맹 모양 오류: ${e.message}`, ...(n.note ? [n.note] : [])]) });
@@ -497,16 +507,15 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ── 다른 팀 결과 (D-105): 끝났을 경기의 스코어가 비어 있으면 그 쪽을 30분 차례마다 — 순위가 다음 날 전체 읽기를 기다리지 않게 ──
-    // 우리 경기 확인 뒤(예산 우선), 이번 실행에 이미 읽은 쪽은 건너뛴다. 오늘 요청이 LIST_POLL_DAY_MAX 면 멈춘다
+    // ── 다른 팀 결과 (D-105): 끝났을 경기의 스코어가 비어 있으면 그 쪽을 — 순위가 다음 날 전체 읽기를 기다리지 않게 ──
+    // 우리 경기 확인 뒤(예산 우선), 이번 실행에 이미 읽은 쪽은 건너뛴다. 오늘 이 확인 요청이 LIST_POLL_DAY_MAX 면 멈춘다(따로 센다)
     if (!requestFailed && !listShapeError) {
-      const pollPages = resultPollPages(
-        [...games.values()].map((g) => ({ kickoff: g.kickoff, homeScore: g.home_score, awayScore: g.away_score, listPage: g.list_page })),
-        now,
-      );
+      const asPoll = (g: GameDb) => ({ kickoff: g.kickoff, homeScore: g.home_score, awayScore: g.away_score, listPage: g.list_page, isOurs: g.is_ours, fails: g.fails });
+      const pollPages = resultPollPages([...games.values()].map(asPoll), now);
       for (const page of pollPages) {
         if (pages.has(page)) continue;
-        if (requestFailed || !fetcher.canRequest() || dayCount + fetcher.count >= LIST_POLL_DAY_MAX) break;
+        if (requestFailed || !fetcher.canRequest() || pollDayCount + pollRun >= LIST_POLL_DAY_MAX) break;
+        const before = fetcher.count;
         try {
           await readPage(page);
         } catch (e) {
@@ -523,9 +532,20 @@ Deno.serve(async (req) => {
           }
           if (e instanceof BudgetExhausted) break;
           throw e;
+        } finally {
+          pollRun += fetcher.count - before;
         }
       }
-      if (pollPages.length) plan.resultPoll = { pages: pollPages, read: pollPages.filter((p) => pages.has(p)) };
+      // 이번 실행에 읽은 쪽에 없는 경기 = 일정이 바뀌어 다른 쪽으로 옮겨 감 → 다음 전체 읽기(그 경기를 다시 보면 fails 0)까지 쉰다.
+      // 매 차례 같은 쪽을 헛읽지 않게 (D-105 리뷰). fails 는 다른 팀 경기 행에서 이 표시로만 쓴다
+      for (const g of games.values()) {
+        const listed = pages.get(g.list_page);
+        if (!listed || !resultPollDue(asPoll(g), now) || listed.some((x) => x.gameNumber === g.game_number)) continue;
+        g.fails = 1;
+        touch(g.game_number, { fails: 1 });
+        warnings.push(`일정표 ${g.list_page}쪽에서 다른 팀 경기 ${g.game_number}번이 사라짐 — 다음 전체 읽기까지 결과 확인을 쉰다`);
+      }
+      if (pollPages.length) plan.resultPoll = { pages: pollPages, read: pollPages.filter((p) => pages.has(p)), requests: pollRun };
     }
 
     // ── 순위 (BR-034): 일정표를 다 읽었거나 스코어가 바뀌었을 때 ──
