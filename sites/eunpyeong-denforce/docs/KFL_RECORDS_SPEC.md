@@ -461,6 +461,7 @@ export type ClubRosterRow = { no: number; name: string; position: string };
      - 앵커가 빈칸이면 `nextCheckAt` 만 정한다.
      - 앵커에 스코어가 있으면 기록지를 읽는다 → `parseSheet` → `isFinished` 아니면 대기 → `checkSheet` → `applySubset` 해시 → (`seen_hash` 가 바뀌면) 스냅샷 → (`applied_hash` 와 다르고 검산 통과면) `planResult` 반영.
      - 반영 순서: `match_appearances`(지울 줄, upsert) → `matches` → 마지막에 `kfl_games`(`applied_hash` 포함). 중간에 실패하면 `applied_hash` 가 그대로라 다음 실행에서 같은 계획을 다시 반영한다(모두 멱등).
+  6-1. **다른 팀 결과 (D-105)**: 우리 경기 확인 뒤, 스코어가 빈 경기 중 `kickoff + 90분 <= now < kickoff + 12h` 인 경기(`resultPollPages`, 우리 경기 포함)의 `list_page` 쪽을 읽는다(이번 실행에 이미 읽은 쪽은 생략, 작은 쪽부터). 오늘(KST) 요청이 30건(`LIST_POLL_DAY_MAX`)이면 멈춘다(우리 경기 30분 확인 40건보다 먼저). 이번 실행에 요청 실패나 일정표 모양 오류가 있었으면 하지 않는다. 스코어가 바뀌면 순위를 다시 계산한다. 쪽에 경기가 없으면(일정이 옮겨 감) 아무것도 하지 않고 하루 한 번 전체 읽기에 맡긴다. 근거: 2026-12-06 강원 2:3 노원(14:00)이 8시간 뒤 우리 경기 확인 때 우연히 반영됨 — 전체 읽기는 하루 한 번.
   7. 상태: `last_run_at`, `last_ok_at`(예외 없이 끝났을 때), `req_day/req_count`, `last_warning`(이번 실행 경고를 이어 붙여 500자), 정상 파싱이 있었으면 `shape_error_at = null`.
   8. 예외: `last_error`. `KflShapeError` 면 그 경기를 `error` 로, `shape_error_at = now()`.
   9. `{ "dry": true }` 본문이면 읽기와 계획만 하고, 요청 수(`req_day/req_count`) 말고는 쓰지 않은 채 계획 JSON 을 돌려준다. 첫 배포 검증용이다.
@@ -496,7 +497,7 @@ export type ClubRosterRow = { no: number; name: string; position: string };
 | 요청 | GET 만(tab03, 기록지, 구단 페이지). `redirect: "manual"`, 쿠키/로그인 없음 |
 | 헤더 | Referer `http://www.futsal.or.kr/`, Accept-Language `ko`, User-Agent `eunpyeong-fs.com record sync (+https://eunpyeong-fs.com/contact)` (소유자 결정 8) |
 | 간격/제한 | 요청 사이 1.5초 이상, 요청마다 20초 제한, 실행당 최대 8건, 실행이 90초를 넘으면 새 요청 안 함(무료 플랜 150초 벽시계) |
-| 하루 상한 | 60건 (`req_day`/`req_count`, KST 날짜) |
+| 하루 상한 | 60건 (`req_day`/`req_count`, KST 날짜). 그중 다른 팀 결과 확인(6-1)은 오늘 30건까지, 우리 경기 30분 확인은 40건까지(D-104, D-105) |
 | 실패 | 403/429/5xx/네트워크 오류면 이번 실행의 요청을 바로 멈추고 `fail_streak = least(fail_streak + 1, 20)`, `paused_until = now + min(24h, 1h × 2^(fail_streak-1))`. 성공한 요청이 있으면 `fail_streak = 0` |
 | 예상량 | 평일 하루 6건(일정표 5 + 구단 페이지 1). 경기 주말 15~25건 |
 | pg_net | `timeout_milliseconds := 150000` |

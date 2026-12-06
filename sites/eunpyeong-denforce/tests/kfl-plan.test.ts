@@ -7,11 +7,15 @@ import {
   diffClubRoster,
   kickoffChangeNote,
   linkMatch,
+  LIST_POLL_AFTER_MS,
+  LIST_POLL_DAY_MAX,
+  LIST_POLL_UNTIL_MS,
   matchPlayers,
   nextCheckAt,
   NOTE,
   planResult,
   planStandings,
+  resultPollPages,
   scorersText,
   standingsFromGames,
   WAIT_FAST_DAY_MAX,
@@ -501,4 +505,35 @@ test("시드 SQL 의 116 대회명 = LEAGUE.currentCompetition", () => {
   const current = league.match(/currentCompetition:\s*"([^"]+)"/)?.[1];
   assert.ok(current);
   assert.match(seed, new RegExp(`\\(116, 10, '2026-27', '${current}'`));
+});
+
+test("resultPollPages: 킥오프 90분 뒤 ~ 12시간 전, 스코어 빈 경기의 쪽만 (작은 쪽부터, 중복 없음)", () => {
+  assert.equal(LIST_POLL_AFTER_MS, 90 * 60_000);
+  assert.equal(LIST_POLL_UNTIL_MS, 12 * 3_600_000);
+  const g = (kickoff: string, listPage: number, score: [number, number] | null = null) => ({ kickoff, listPage, homeScore: score?.[0] ?? null, awayScore: score?.[1] ?? null });
+  const k = "2026-12-06T05:00:00Z";
+  const at = (iso: string) => new Date(iso);
+  // 경계: 90분 전 X, 90분 O, 12시간 직전 O, 12시간 X
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T06:29:59Z")), []);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T06:30:00Z")), [1]);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T16:59:59Z")), [1]);
+  assert.deepEqual(resultPollPages([g(k, 1)], at("2026-12-06T17:00:00Z")), []);
+  // 스코어가 있으면 읽지 않음, 날짜가 깨진 줄은 건너뜀
+  assert.deepEqual(resultPollPages([g(k, 1, [2, 3]), g("bad", 2)], at("2026-12-06T08:00:00Z")), []);
+  // 2026-12-06 22:10 KST: 11번(1쪽, 14:00) 스코어 없음 + 12번(2쪽, 20:30) 스코어 없음 + 지난 경기 → [1, 2]
+  const day = [
+    g("2026-11-29T05:00:00Z", 1, [2, 1]),
+    g("2026-12-05T05:00:00Z", 1, [3, 0]),
+    g("2026-12-06T05:00:00Z", 1),
+    g("2026-12-06T11:30:00Z", 2),
+    g("2026-12-12T05:00:00Z", 2),
+  ];
+  assert.deepEqual(resultPollPages(day, at("2026-12-06T13:10:00Z")), [1, 2]);
+  // 같은 쪽 두 경기 → 한 번, 순서는 쪽 번호
+  assert.deepEqual(resultPollPages([g("2026-12-06T11:30:00Z", 3), g(k, 1), g("2026-12-06T06:00:00Z", 1)], at("2026-12-06T13:10:00Z")), [1, 3]);
+});
+
+test("다른 팀 결과 확인 예산: 우리 경기 30분 확인(WAIT_FAST_DAY_MAX)보다 먼저 멈추고, 하루 상한 안", () => {
+  assert.ok(LIST_POLL_DAY_MAX < WAIT_FAST_DAY_MAX);
+  assert.ok(LIST_POLL_DAY_MAX <= MAX_PER_DAY - 20);
 });

@@ -1,5 +1,6 @@
 // 연맹 결과기록지 자동 수집 (D-082, 명세 docs/KFL_RECORDS_SPEC.md 2.4) — Supabase 예약 실행(pg_cron)이 30분마다 부른다. AI 를 쓰지 않는다.
-// 하루 한 번 일정표 전체(45경기 스코어 → kfl_games, 순위 standings) + 구단 페이지 명단, 그리고 확인할 때가 된 우리 경기의 결과기록지
+// 하루 한 번 일정표 전체(45경기 스코어 → kfl_games, 순위 standings) + 구단 페이지 명단, 그리고 확인할 때가 된 우리 경기의 결과기록지,
+// 끝났을 텐데 스코어가 빈 경기의 일정표 쪽(다른 팀 결과 → 순위, D-105)
 // → 검산 → match_appearances / matches / kfl_games. 쓰기는 서버 키로만(D-065). 호출 확인: x-sync-secret = Vault kfl_sync_secret.
 // 본문 { "dry": true } 이면 읽기와 계획만 하고 요청 수 말고는 쓰지 않은 채 계획 JSON 을 돌려준다(첫 배포 확인용).
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
@@ -9,12 +10,14 @@ import {
   FIRST_CHECK_AFTER_MS,
   kickoffChangeNote,
   linkMatch,
+  LIST_POLL_DAY_MAX,
   nextCheckAt,
   NOTE_MAX,
   planResult,
   planStandings,
   prependNote,
   RECHECKS,
+  resultPollPages,
   standingsFromGames,
   type Appearance,
   type PlayerLite,
@@ -492,6 +495,37 @@ Deno.serve(async (req) => {
         touch(g.game_number, { state: "error", fails, next_check_at: n.nextCheckAt, note: prependNote(g.note, [`연맹 모양 오류: ${e.message}`, ...(n.note ? [n.note] : [])]) });
         actions.push({ game: g.game_number, shapeError: e.message });
       }
+    }
+
+    // ── 다른 팀 결과 (D-105): 끝났을 경기의 스코어가 비어 있으면 그 쪽을 30분 차례마다 — 순위가 다음 날 전체 읽기를 기다리지 않게 ──
+    // 우리 경기 확인 뒤(예산 우선), 이번 실행에 이미 읽은 쪽은 건너뛴다. 오늘 요청이 LIST_POLL_DAY_MAX 면 멈춘다
+    if (!requestFailed && !listShapeError) {
+      const pollPages = resultPollPages(
+        [...games.values()].map((g) => ({ kickoff: g.kickoff, homeScore: g.home_score, awayScore: g.away_score, listPage: g.list_page })),
+        now,
+      );
+      for (const page of pollPages) {
+        if (pages.has(page)) continue;
+        if (requestFailed || !fetcher.canRequest() || dayCount + fetcher.count >= LIST_POLL_DAY_MAX) break;
+        try {
+          await readPage(page);
+        } catch (e) {
+          if (e instanceof KflShapeError) {
+            listShapeError = true;
+            finalState.shape_error_at = nowIso;
+            warnings.push(`일정표 ${page}쪽 모양 오류: ${e.message}`);
+            break;
+          }
+          if (e instanceof KflRequestError) {
+            markRequestFailed();
+            warnings.push(e.message);
+            break;
+          }
+          if (e instanceof BudgetExhausted) break;
+          throw e;
+        }
+      }
+      if (pollPages.length) plan.resultPoll = { pages: pollPages, read: pollPages.filter((p) => pages.has(p)) };
     }
 
     // ── 순위 (BR-034): 일정표를 다 읽었거나 스코어가 바뀌었을 때 ──

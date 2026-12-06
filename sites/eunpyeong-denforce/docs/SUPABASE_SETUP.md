@@ -77,6 +77,17 @@ Vercel → 이 사이트 프로젝트 → Settings → Environment Variables 에
 2. 스폰서 하나를 추가하고 홈페이지 `/sponsors` 에 바로 보이는지 확인 → 삭제
 
 ## 운영 메모
+- 사이트 캐시 바로 갱신 (D-105, A안): 공개 표가 바뀌면 트리거가 `site_revalidate_queue` 에 태그를 쌓고, 1분마다 `site-revalidate` 예약이 사이트 `POST /api/revalidate` 로 한 번 보낸다. **켜는 순서** (비밀값은 채팅·문서·커밋에 남기지 않는다):
+  1. 64자 무작위 값을 하나 만든다(예: `openssl rand -hex 32`).
+  2. Vercel → 프로젝트 → Settings → Environment Variables 에 `SITE_REVALIDATE_SECRET` = 그 값 (Production, **Sensitive**, `NEXT_PUBLIC_` 아님) → `/api/revalidate` 가 들어간 커밋으로 다시 배포.
+  3. 배포 확인: `curl -s -o /dev/null -w '%{http_code}' -X POST https://eunpyeong-fs.com/api/revalidate` → 401 (설정 없음이면 503).
+  4. Supabase SQL: `select vault.create_secret('<그 값>', 'site_revalidate_secret');` `select vault.create_secret('https://eunpyeong-fs.com/api/revalidate', 'site_revalidate_url');`
+  5. 확인: 아무 표나 바꾼 뒤 1~2분 안에 `select status_code, content from net._http_response order by created desc limit 3;` → 200 `{"ok":true,"tags":[...]}`.
+  ```sql
+  select cron.unschedule('site-revalidate');                      -- 멈추기 (큐는 쌓이기만 — 다시 켜면 한 번에 보냄)
+  select * from public.site_revalidate_queue;                     -- 보내기 전 태그
+  select public.flush_site_revalidate();                          -- 지금 바로 보내기 (보낸 태그 수)
+  ```
 - 인스타그램 자동 반영 (D-065): 15분마다 `instagram-sync` 서버 함수가 돈다. 상태는 관리자 › 인스타 자동 반영.
   ```sql
   select cron.unschedule('instagram-sync');            -- 멈추기

@@ -358,6 +358,34 @@ export function nextCheckAt(g: CheckTiming, now: Date): NextCheck {
   return { nextCheckAt: iso(t + (fast ? WAIT_FAST_INTERVAL_MS : WAIT_INTERVAL_MS)), rechecksLeft: g.rechecksLeft };
 }
 
+/* ───────── 다른 팀 결과 (D-105) ───────── */
+
+/** 스코어가 빈 경기의 일정표 쪽을 다시 읽기 시작하는 때 (kickoff 뒤) — 풋살 한 경기는 약 1시간 반 */
+export const LIST_POLL_AFTER_MS = 90 * MINUTE;
+/** kickoff 뒤 이때까지 예약 실행(:07, :37) 차례마다. 그 뒤는 하루 한 번 일정표 전체 읽기가 맡는다 */
+export const LIST_POLL_UNTIL_MS = 12 * HOUR;
+/** 오늘(서울) 연맹 요청이 이만큼이면 다른 팀 결과 확인을 멈춘다 — 남은 몫은 우리 경기 30분 확인(WAIT_FAST_DAY_MAX)과 일정표 전체 */
+export const LIST_POLL_DAY_MAX = 30;
+
+export type PollGame = { kickoff: string; homeScore: number | null; awayScore: number | null; listPage: number };
+
+/**
+ * 끝났을 텐데 일정표 스코어가 아직 없는 경기(우리 경기 포함)의 쪽 — 작은 쪽부터, 중복 없이.
+ * 순위(BR-034)가 다음 날 일정표 전체 읽기를 기다리지 않게 (2026-12-06 강원 2:3 노원이 8시간 늦게 반영)
+ */
+export function resultPollPages(games: PollGame[], now: Date): number[] {
+  const t = now.getTime();
+  const pages = new Set<number>();
+  for (const g of games) {
+    if (g.homeScore !== null || g.awayScore !== null) continue;
+    const kick = Date.parse(g.kickoff);
+    if (!Number.isFinite(kick)) continue;
+    if (t < kick + LIST_POLL_AFTER_MS || t >= kick + LIST_POLL_UNTIL_MS) continue;
+    pages.add(g.listPage);
+  }
+  return [...pages].sort((a, b) => a - b);
+}
+
 /* ───────── 리그순위 (BR-034) ───────── */
 
 export type TeamRecord = { win: number; draw: number; loss: number; goalsFor: number; goalsAgainst: number };
