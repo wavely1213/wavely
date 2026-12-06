@@ -126,6 +126,14 @@ test("경기 띠: +2시간부터 그 경기가 지난 경기 자리에 '결과 �
   assert.deepEqual(stripAt([f3], upcoming, at(K5, 2 * HOUR)), ["r5:결과 집계 중", "r6:다음 경기"]);
 });
 
+test("경기 띠: 결과가 밀린 옛 경기보다 방금 끝난 경기가 지난 경기 자리 (킥오프 늦은 순)", () => {
+  // 4R 결과가 안 들어온 채 5R 이 관리자 '결과로 저장'으로 끝남 → 5R 이 지난 경기, 4R 은 가려짐
+  assert.deepEqual(stripAt([done(r5)], [r4, r6], at(K5, 3 * HOUR)), ["r5:지난 경기", "r6:다음 경기"]);
+  assert.deepEqual(ids(homeMatchItems([done(r5)], [r4, r6], { pending: 1 })), ["r5:지난 경기", "r6:다음 경기"]);
+  // 휴식기(예정 없음): 킥오프 늦은 순으로 3칸
+  assert.deepEqual(ids(homeMatchItems([done(r5)], [r4], { pending: 1 })), ["r5:지난 경기", "r4:결과 집계 중"]);
+});
+
 test("경기 띠: 시즌 마지막 경기 결과가 안 들어오면 '결과 집계 중' + 최근 결과 (휴식기 3칸)", () => {
   const f = [{ ...m("f1", "FK1") }, { ...m("f2", "FK1") }, { ...m("f3", "FK1") }];
   assert.deepEqual(stripAt(f, [r4], at(K4, HOUR)), ["f1:지난 경기", "r4:다음 경기"]);

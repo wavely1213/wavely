@@ -58,17 +58,22 @@ export function msUntilPendingChange(kickoffs: string[], now: number): number | 
  * 메인 경기 띠(MatchStrip, D-034 → 리디자인 D-067): [지난 경기 | 다음 경기 | 그다음 경기] 최대 3칸.
  * 지난 경기가 없으면 예정만(남은 칸이 폭을 나눔), 시즌 휴식기(예정 없음)에는 최근 결과 3칸.
  * finished 는 최근 먼저, upcoming 은 가까운 순. 다음 경기는 원정 포함.
- * pending: upcoming 앞에서부터 '결과 집계 중'인 경기 수(pendingCount) — 그 경기들은 지난 경기 자리(가장 최근 먼저), 다음 경기는 그 뒤부터 (D-104).
+ * pending: upcoming 앞에서부터 '결과 집계 중'인 경기 수(pendingCount) — 그 경기들은 지난 경기 후보(종료 경기와 함께 킥오프 늦은 순), 다음 경기는 그 뒤부터 (D-104).
  */
+const kickoffMs = (m: Match): number => {
+  const k = Date.parse(m.kickoff);
+  return Number.isFinite(k) ? k : -Infinity;
+};
 export function homeMatchItems(
   finished: Match[],
   upcoming: Match[],
   { pending = 0, count = 3 }: { pending?: number; count?: number } = {},
 ): Array<{ match: Match; label: string }> {
+  // 지난 경기 자리는 킥오프가 가장 늦은 경기 — 결과가 밀린 옛 경기가 방금 끝난 경기를 가리지 않게(검토). 정렬은 안정(같거나 날짜가 없으면 이 순서)
   const past = [
     ...upcoming.slice(0, pending).reverse().map((match) => ({ match, label: RESULT_PENDING_LABEL })),
     ...finished.map((match) => ({ match, label: "지난 경기" })),
-  ];
+  ].sort((a, b) => kickoffMs(b.match) - kickoffMs(a.match));
   const ahead = upcoming.slice(pending);
   if (ahead.length === 0) return past.slice(0, count);
   // 예정은 최대 count - 1 칸(다음 / 그다음) — 지난 경기가 없어도 '그다음 경기'가 두 번 붙지 않게 (G9)

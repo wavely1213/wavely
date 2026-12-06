@@ -61,7 +61,9 @@ begin
       detail = '점수는 한 번에 1점씩만 바꿀 수 있습니다.';
   end if;
 
-  select m.status into v_status from public.matches m where m.id = p_match_id;
+  -- 경기 줄을 먼저 잠근다(for key share): 결과로 저장/되돌리기(matches for update → 점수판)와 같은 순서.
+  -- 안 잠그면 첫 점수판 줄 insert 뒤 FK 확인이 matches 를 잠그면서 거꾸로 된 순서로 서로 기다릴 수 있다(검토).
+  select m.status into v_status from public.matches m where m.id = p_match_id for key share;
   if not found then
     raise exception using errcode = 'P0001', message = 'no_match', detail = '경기를 찾지 못했습니다.';
   end if;
@@ -108,7 +110,9 @@ begin
       detail = '경기 종료는 결과로 저장 버튼으로만 바꿉니다.';
   end if;
 
-  select m.status into v_status from public.matches m where m.id = p_match_id;
+  -- 경기 줄을 먼저 잠근다(for key share): 결과로 저장/되돌리기(matches for update → 점수판)와 같은 순서.
+  -- 안 잠그면 첫 점수판 줄 insert 뒤 FK 확인이 matches 를 잠그면서 거꾸로 된 순서로 서로 기다릴 수 있다(검토).
+  select m.status into v_status from public.matches m where m.id = p_match_id for key share;
   if not found then
     raise exception using errcode = 'P0001', message = 'no_match', detail = '경기를 찾지 못했습니다.';
   end if;

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LIVE_AFTER_MS } from "../src/lib/live.ts";
-import { LIVE_PERIODS, LIVE_SCORE_POLL_MS, liveScoreSides, liveScoreUrl, PERIOD_LABEL, pollStep, scoreWindow, toLiveScore, type LiveScore } from "../src/lib/live-score.ts";
+import { LIVE_PERIODS, LIVE_SCORE_FT_POLL_MS, LIVE_SCORE_POLL_MS, liveScoreSides, liveScoreUrl, PERIOD_LABEL, pollStep, scoreWindow, toLiveScore, type LiveScore } from "../src/lib/live-score.ts";
 
 const K = Date.parse("2026-12-05T05:00:00Z"); // 14:00 서울 (4R 화성FS)
 const H = 3600_000;
@@ -67,8 +67,13 @@ test("pollStep: 킥오프부터 4시간 동안 20초마다 (줄이 없어도, �
   assert.deepEqual(pollStep(W, K + 4 * H - 5_000, { last: null, fetched: true, visible: true }), { fetch: true, nextMs: 5_000 });
 });
 
-test("pollStep: 경기 종료(FT)가 들어오면 그만", () => {
-  assert.deepEqual(pollStep(W, K + H, { last: live("FT"), fetched: true, visible: true }), { fetch: false, nextMs: null });
+test("pollStep: 경기 종료(FT)를 읽은 뒤에도 창 끝까지 1분마다 (되돌리기로 다시 열림)", () => {
+  assert.deepEqual(pollStep(W, K + H, { last: live("FT"), fetched: true, visible: true }), { fetch: true, nextMs: LIVE_SCORE_FT_POLL_MS });
+  assert.equal(LIVE_SCORE_FT_POLL_MS, 60_000);
+  // 창 끝이 1분보다 가까우면 끝에 다시 (그때 그만)
+  assert.deepEqual(pollStep(W, K + 4 * H - 10_000, { last: live("FT"), fetched: true, visible: true }), { fetch: true, nextMs: 10_000 });
+  // 되돌리기로 2H 가 되면 다시 20초마다
+  assert.deepEqual(pollStep(W, K + H + LIVE_SCORE_FT_POLL_MS, { last: live("2H"), fetched: true, visible: true }), { fetch: true, nextMs: LIVE_SCORE_POLL_MS });
   // 하프타임은 계속 읽는다
   assert.deepEqual(pollStep(W, K + H, { last: live("HT"), fetched: true, visible: true }), { fetch: true, nextMs: LIVE_SCORE_POLL_MS });
 });
