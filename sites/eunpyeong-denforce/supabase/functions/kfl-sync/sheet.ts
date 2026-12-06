@@ -2,6 +2,9 @@
 import { allTables, cleanText, hasClass, KflShapeError, parseTables, type Cell, type Row, type Table } from "./html.ts";
 import type { KflListGame } from "./schedule.ts";
 
+/** 풋살 선발 인원 (골키퍼 포함) — 검산 11 */
+export const STARTERS = 5;
+
 export { KflShapeError };
 
 /** 분을 읽을 수 없으면 null (예: 골 칸에 'og' 만) */
@@ -207,8 +210,9 @@ export function checkSheet(sheet: KflSheet, ctx: SheetCheckContext): SheetCheck 
         failures.push(`P/S 없는 줄에 기록이 있음 (${side.fedName} ${x.no}번)`);
     }
   }
-  // 11 우리 팀 P 0개
-  if (!sheet.forfeit && us.players.length > 0 && !us.players.some((x) => x.starter)) notes.push("우리 팀 선발(P) 표시가 없음");
+  // 11 우리 팀 선발(P) 정확히 5명 (몰수 예외) — 선발과 골은 정확해야 한다(소유자 2026-12-06, D-105). 출전(P+S)은 풋살 특성상 확인할 수 없어 검사하지 않는다
+  const starters = us.players.filter((x) => x.starter).length;
+  if (!sheet.forfeit && us.players.length > 0 && starters !== STARTERS) failures.push(`우리 팀 선발(P)이 ${STARTERS}명이 아님 (${starters}명)`);
   // 12 골 분 40 초과
   const allMinutes = [sheet.home, sheet.away].flatMap((t) => t.players.flatMap((x) => [...x.goals, ...x.ownGoals]));
   if (allMinutes.some((m) => m !== null && m > 40)) notes.push("연장 분 표기 확인 (골 분이 40 을 넘음)");

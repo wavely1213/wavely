@@ -108,7 +108,7 @@ test("검산: 실제 기록지는 통과 (P 0개는 상대라 메모 없음)", (
   assert.deepEqual(checkSheet(sheet("rec108_g28"), ctx({ gameNumber: 28, us: "away", opponentFedName: null, listScore: [0, 3] })).failures, []);
 });
 
-test("검산 실패 규칙 1~3, 5~10", () => {
+test("검산 실패 규칙 1~3, 5~11", () => {
   const f = (s: KflSheet, c = ctx()) => checkSheet(s, c).failures;
   assert.match(f(g1(), ctx({ gameNumber: 2 })).join(), /경기번호/); // 1
   assert.match(f(g1(), ctx({ season: "2026-27" })).join(), /대회명/); // 2
@@ -129,15 +129,23 @@ test("검산 실패 규칙 1~3, 5~10", () => {
   const s10 = g1();
   Object.assign(s10.home.players[0], { starter: false, bench: false, yellows: [3] });
   assert.match(f(s10).join(), /P\/S 없는 줄/); // 10
+  // 11 우리 선발(P) 정확히 5명 — 0명, 4명, 6명 모두 실패 (상대 팀 P 는 보지 않음: g1 원정 강원 P 0)
+  const starters = (n: number) => {
+    const s = g1();
+    s.home.players.forEach((p, i) => Object.assign(p, { starter: i < n, bench: i >= n }));
+    return s;
+  };
+  assert.deepEqual(f(starters(5)), []);
+  for (const n of [0, 4, 6]) assert.deepEqual(f(starters(n)), [`우리 팀 선발(P)이 5명이 아님 (${n}명)`]);
+  // 몰수(명단 있음, 116 #10)는 검사하지 않음
+  const forfeit = structuredClone(sheet("rec116_g10"));
+  forfeit.home.players[0].starter = false;
+  assert.equal(checkSheet(forfeit, ctx({ gameNumber: 10, season: "2026-27", opponentFedName: "화성FS", listScore: [3, 0] })).failures.join(), "");
 });
 
-test("검산 메모 규칙 4, 11~14 (반영은 하되 review)", () => {
+test("검산 메모 규칙 4, 12~14 (반영은 하되 review)", () => {
   const n = (s: KflSheet, c = ctx()) => checkSheet(s, c).notes;
   assert.match(n(g1(), ctx({ opponentFedName: "강원 풋살클럽" })).join(), /상대 팀 이름/); // 4
-  const s11 = g1();
-  s11.home.players.forEach((p) => (p.starter = false));
-  s11.home.players.forEach((p) => (p.bench = true));
-  assert.match(n(s11).join(), /선발\(P\)/); // 11
   const s12 = g1();
   s12.home.players.find((p) => p.no === 77)!.goals = [36, 44];
   assert.match(n(s12).join(), /연장 분/); // 12
