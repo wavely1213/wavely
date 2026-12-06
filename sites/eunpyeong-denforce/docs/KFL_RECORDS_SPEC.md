@@ -390,7 +390,7 @@ export type ClubRosterRow = { no: number; name: string; position: string };
 - 숫자가 있으면 첫 숫자를 분으로 읽는다. 비어 있지 않은데 숫자가 없으면 `null` 원소다.
 - 골 칸 글자가 `/og|자책/i` 에 맞으면 `ownGoals` 에 넣는다(상대 득점). 실제 표기: `15(og`, `8(og`, `og(1)`, `og(19`. 숫자 없는 `og` 는 `null` 분.
 
-**몰수:** 선수 줄 0, 비고에 `/몰수/` 가 있으면 `forfeit=true`. 점수는 합계/전반 칸 값(예: 0:3, 2025-26 #28 '홈팀 몰수패').
+**몰수:** 비고에 `/몰수/` 가 있고 (선수 줄 0 **또는** 두 팀 모두 골/자책골 기록 없음)이면 `forfeit=true`. 점수는 합계/전반 칸 값(예: 0:3, 2025-26 #28 '홈팀 몰수패' — 선수 줄 0 / 3:0, 2026-27 #10 '홈팀 몰수승' — 명단 14/14 있음, 골 없음, D-104). 골이 적힌 기록지는 몰수 문구가 있어도 몰수로 보지 않는다(검산 5번으로 멈춤).
 
 **미진행:** 합계 0:0, 선수 대신 `td colspan='22'` 한 줄이면 `hasPlayers=false`.
 
@@ -476,7 +476,7 @@ export type ClubRosterRow = { no: number; name: string; position: string };
 
 | 상태 | 다음 확인 |
 |---|---|
-| 대기 (`applied_hash` 가 null: 결과 없음, 검산 실패, 연결 실패, 일정 변경 메모. `state` 가 `review`/`reviewed` 여도 여기) | kickoff + 2h 전이면 kickoff + 2h. 그 뒤 3시간마다. kickoff + 7일이 지나면 하루 1번으로 바꾸고 메모 "결과기록지가 7일째 없음" + `review` (한 번만) |
+| 대기 (`applied_hash` 가 null: 결과 없음, 검산 실패, 연결 실패, 일정 변경 메모. `state` 가 `review`/`reviewed` 여도 여기) | kickoff + 2h 전이면 kickoff + 2h. 그 뒤 kickoff + 12h 까지 25분 뒤(:07/:37 예약 차례마다, 오늘 서울 요청이 40건 이상이면 3시간 — D-104), 그 뒤 3시간마다. kickoff + 7일이 지나면 하루 1번으로 바꾸고 메모 "결과기록지가 7일째 없음" + `review` (한 번만) |
 | 반영 뒤 다시 확인 (`applied_hash` 있음) | 24시간마다, `rechecks_left` 7 → 0 이면 null. 처음 반영할 때 `rechecks_left = 7`. `seen_hash` 가 바뀌면 다시 반영하고 메모 "기록지가 바뀜(정정)", `rechecks_left = 7` |
 | 오류 (이번 확인의 요청/모양 실패, `fails > 0`) | `min(24h, 1h × 2^(fails-1))` 뒤. `fails >= 5` 면 `review` 메모 "연맹 기록을 5번 연속 가져오지 못함", 그 뒤 하루 1번. 성공하면 `fails = 0` 이고 위 두 줄로 돌아간다 |
 
@@ -485,7 +485,7 @@ export type ClubRosterRow = { no: number; name: string; position: string };
 
 관리자 [다시 확인] = `next_check_at = now()` (30분 안에 확인).
 
-1R 기록지가 몇 시간 뒤 올라왔는지(첫 스냅샷 `fetched_at` − kickoff, 확인 간격 3시간 안의 정밀도)를 I-059 에 적고 상수를 조정한다. 배포가 1R 뒤면 2R 에서 잰다.
+1R 기록지가 몇 시간 뒤 올라왔는지(첫 스냅샷 `fetched_at` − kickoff, 확인 간격 3시간 안의 정밀도)를 I-059 에 적고 상수를 조정한다. 배포가 1R 뒤면 2R 에서 잰다. → 잰 값(I-059): 2R 킥오프+2.1시간(첫 확인에 있음), 4R 킥오프+6시간에 없고 21.6시간 뒤 처음 읽음(3시간 간격) — 그래서 첫 12시간 30분 확인(D-104).
 
 ### 2.5 예의 있는 요청 예산
 
