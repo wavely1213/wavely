@@ -78,10 +78,10 @@ Vercel → 이 사이트 프로젝트 → Settings → Environment Variables 에
 
 ## 운영 메모
 - 사이트 캐시 바로 갱신 (D-105, A안): 공개 표가 바뀌면 트리거가 `site_revalidate_queue` 에 태그를 쌓고, 1분마다 `site-revalidate` 예약이 사이트 `POST /api/revalidate` 로 한 번 보낸다. DB 쪽(마이그레이션 20261207021102)은 2026-12-07 적용됨 — Vault 값이 없는 동안은 보내지 않고 큐만 비운다. **켜는 순서** (남은 것: 1~5) (비밀값은 채팅·문서·커밋에 남기지 않는다):
-  1. 64자 무작위 값을 하나 만든다(예: `openssl rand -hex 32`).
-  2. Vercel → 프로젝트 → Settings → Environment Variables 에 `SITE_REVALIDATE_SECRET` = 그 값 (Production, **Sensitive**, `NEXT_PUBLIC_` 아님) → `/api/revalidate` 가 들어간 커밋으로 다시 배포.
-  3. 배포 확인: `curl -s -o /dev/null -w '%{http_code}' -X POST https://eunpyeong-fs.com/api/revalidate` → 401 (설정 없음이면 503).
-  4. Supabase SQL: `select vault.create_secret('<그 값>', 'site_revalidate_secret');` `select vault.create_secret('https://eunpyeong-fs.com/api/revalidate', 'site_revalidate_url');`
+  1. (소유자) Supabase SQL Editor: `select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'site_revalidate_secret');` 그다음 `select decrypted_secret from vault.decrypted_secrets where name = 'site_revalidate_secret';` → 64자 값을 복사(채팅·문서에 붙이지 않는다).
+  2. (소유자) Vercel → eunpyeong-denforce → Settings → Environment Variables 에 `SITE_REVALIDATE_SECRET` = 그 값 (Production 만, **Sensitive**, `NEXT_PUBLIC_` 아님).
+  3. (총괄) 같은 커밋으로 다시 배포 → `curl -s -o /dev/null -w '%{http_code}' -X POST https://eunpyeong-fs.com/api/revalidate` → 401 (설정 전이면 503).
+  4. (총괄) `select vault.create_secret('https://eunpyeong-fs.com/api/revalidate', 'site_revalidate_url');` — 주소는 비밀이 아니다. 이때부터 1분마다 보낸다.
   5. 확인: 아무 표나 바꾼 뒤 1~2분 안에 `select status_code, content from net._http_response order by created desc limit 3;` → 200 `{"ok":true,"tags":[...]}`.
   ```sql
   select cron.unschedule('site-revalidate');                      -- 멈추기 (큐는 쌓이기만 — 다시 켜면 한 번에 보냄)

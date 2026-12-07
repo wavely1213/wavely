@@ -57,7 +57,7 @@
 - **해결 방향**: 선발 라인업 줄과 같은 꾸밈 칸(\p{Emoji_Modifier}\p{Regional_Indicator}\p{M}\p{Cf} 추가) + 테스트.
 
 ## I-075 | 2026-12-05 | GitHub 올리기(push)가 403 으로 막혀 사이트 배포를 못 함
-- **상태**: 열림
+- **상태**: 해결 (2026-12-07) — 원인: 세션이 쓰는 GitHub 계정(motmot-cafe)이 저장소 wavely1213/wavely 의 협업자가 아니어서 쓰기 권한 없음(`gh api repos/wavely1213/wavely` permissions.push false). 소유자가 협업자로 초대·수락 → push true → 18개 커밋 올림(9590790..b3192a5) → 사이트 운영 배포 dpl_8PDav2kFFgmcnHULS4uaZ4voVc4G
 - **심각도**: 중간
 - **증상/내용**: 2026-12-01 부터 이 세션과 디자인 세션 모두 `git push` 가 403 (읽기 ls-remote 는 됨). Vercel 배포는 GitHub 커밋에서 빌드하므로 C11-1 사이트 쪽(선발 라인업 팝업, 관리자 경기 칸, '지금 동기화' 버튼)과 D-101 1시간 기록 커밋이 운영에 못 나감. DB 마이그레이션과 Supabase 서버 함수는 MCP 로 바로 반영돼 영향 없음.
 - **임시방편**: 커밋은 세션 안에 보관 (claude/tender-keller-fd45tu, 디자인 claude/figma-sync-design 7e26646).
