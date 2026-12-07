@@ -237,7 +237,7 @@ export async function getStatsSeason(): Promise<StatsSeason> {
   return resolveStatsSeason(await getKflLeagues(), LEAGUE.statsSeason, LEAGUE.statsLeagueName);
 }
 
-/** 기록 시즌 값으로 stats 를 바꾼 선수들 (목록 카드, 프로필 칸, 미리보기 설명) — 공개가 꺼져 있으면 그대로 */
+/** 기록 시즌 값으로 stats 를 바꾼 선수들 (선수 상세 미리보기 설명) — 공개가 꺼져 있으면 그대로. 목록 카드는 D-106 뒤로 기록을 쓰지 않는다 */
 export async function withStats(players: Player[]): Promise<{ season: StatsSeason; players: Player[] }> {
   const season = await getStatsSeason();
   if (!season.league) return { season, players };
