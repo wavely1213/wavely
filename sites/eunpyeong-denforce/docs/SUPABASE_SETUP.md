@@ -77,7 +77,7 @@ Vercel → 이 사이트 프로젝트 → Settings → Environment Variables 에
 2. 스폰서 하나를 추가하고 홈페이지 `/sponsors` 에 바로 보이는지 확인 → 삭제
 
 ## 운영 메모
-- 사이트 캐시 바로 갱신 (D-105, A안): 공개 표가 바뀌면 트리거가 `site_revalidate_queue` 에 태그를 쌓고, 1분마다 `site-revalidate` 예약이 사이트 `POST /api/revalidate` 로 한 번 보낸다. DB 쪽(마이그레이션 20261207021102)은 2026-12-07 적용됨 — Vault 값이 없는 동안은 보내지 않고 큐만 비운다. **켜는 순서** (남은 것: 1~5) (비밀값은 채팅·문서·커밋에 남기지 않는다):
+- 사이트 캐시 바로 갱신 (D-105, A안): 공개 표가 바뀌면 트리거가 `site_revalidate_queue` 에 태그를 쌓고, 1분마다 `site-revalidate` 예약이 사이트 `POST /api/revalidate` 로 한 번 보낸다. **2026-12-07 켜짐** (마이그레이션 20261207021102 + 아래 1~5 완료). Vault 값을 지우면 보내지 않고 큐만 비운다. 비밀값을 바꿀 때도 같은 순서(Vault 값과 Vercel 값을 같게, 다시 배포). **켜는 순서** (비밀값은 채팅·문서·커밋에 남기지 않는다):
   1. (소유자) Supabase SQL Editor: `select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'site_revalidate_secret');` 그다음 `select decrypted_secret from vault.decrypted_secrets where name = 'site_revalidate_secret';` → 64자 값을 복사(채팅·문서에 붙이지 않는다).
   2. (소유자) Vercel → eunpyeong-denforce → Settings → Environment Variables 에 `SITE_REVALIDATE_SECRET` = 그 값 (Production 만, **Sensitive**, `NEXT_PUBLIC_` 아님).
   3. (총괄) 같은 커밋으로 다시 배포 → `curl -s -o /dev/null -w '%{http_code}' -X POST https://eunpyeong-fs.com/api/revalidate` → 401 (설정 전이면 503).
