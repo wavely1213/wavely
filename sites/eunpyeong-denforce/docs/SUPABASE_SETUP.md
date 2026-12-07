@@ -77,7 +77,7 @@ Vercel → 이 사이트 프로젝트 → Settings → Environment Variables 에
 2. 스폰서 하나를 추가하고 홈페이지 `/sponsors` 에 바로 보이는지 확인 → 삭제
 
 ## 운영 메모
-- 사이트 캐시 바로 갱신 (D-105, A안): 공개 표가 바뀌면 트리거가 `site_revalidate_queue` 에 태그를 쌓고, 1분마다 `site-revalidate` 예약이 사이트 `POST /api/revalidate` 로 한 번 보낸다. **켜는 순서** (비밀값은 채팅·문서·커밋에 남기지 않는다):
+- 사이트 캐시 바로 갱신 (D-105, A안): 공개 표가 바뀌면 트리거가 `site_revalidate_queue` 에 태그를 쌓고, 1분마다 `site-revalidate` 예약이 사이트 `POST /api/revalidate` 로 한 번 보낸다. DB 쪽(마이그레이션 20261207021102)은 2026-12-07 적용됨 — Vault 값이 없는 동안은 보내지 않고 큐만 비운다. **켜는 순서** (남은 것: 1~5) (비밀값은 채팅·문서·커밋에 남기지 않는다):
   1. 64자 무작위 값을 하나 만든다(예: `openssl rand -hex 32`).
   2. Vercel → 프로젝트 → Settings → Environment Variables 에 `SITE_REVALIDATE_SECRET` = 그 값 (Production, **Sensitive**, `NEXT_PUBLIC_` 아님) → `/api/revalidate` 가 들어간 커밋으로 다시 배포.
   3. 배포 확인: `curl -s -o /dev/null -w '%{http_code}' -X POST https://eunpyeong-fs.com/api/revalidate` → 401 (설정 없음이면 503).
