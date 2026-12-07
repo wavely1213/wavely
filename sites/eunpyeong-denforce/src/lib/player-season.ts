@@ -1,4 +1,5 @@
 // 선수 기록 시즌 (명세 1.6, 3.1) + 선수 상세 기록 줄 안A (피그마 302:29926 [확정 2026-11-16], D-098). 순수 (테스트: player-season.test.ts)
+// 공개 화면에는 출전(경기 수)을 보이지 않는다 (D-106, BR-038) — apps 는 '기록 없음' 판단에만 쓴다
 // - 기록 공개(stats_live)가 켜진 활성 리그가 있으면 그 시즌 = 연맹 결과기록지 출전 줄 합계(뷰 player_season_stats)
 // - 없으면 지금처럼 players 고정 칸(2025-26) — 화면이 바뀌지 않는다
 import type { GkSeasonStat, KflLeague, Player, PlayerSeasonStat } from "@/types";
@@ -38,17 +39,17 @@ export function withSeasonStats(player: Player, season: StatsSeason, rows: Playe
 
 export type RecordItem = { label: "선발" | "득점" | "경고" | "퇴장"; value: number; card?: "yellow" | "red" };
 
-/** 선수 상세 기록 줄 안A — 큰 줄 + 작은 줄 + 출처 줄, 또는 0경기 + 안내 줄 */
+/** 선수 상세 기록 줄 안A — 큰 줄 + 작은 줄 + 출처 줄, 또는 기록이 없으면 안내 줄만 */
 export type SeasonRecord =
   | { kind: "played"; big: string; small: RecordItem[]; source: string }
-  | { kind: "none"; big: string; guide: string };
+  | { kind: "none"; guide: string };
 
 /**
- * 안A (피그마 302:29939 / 29971 / 30006 / 30038 / 30073)
- * - 필드: '12경기 / 10골' + [선발 9  경고 2  퇴장 0]
- * - 골레이로: '12경기 / 실점 18' + [선발 12  득점 0  경고 1  퇴장 0], 출처 줄 끝에 ' / 실점: 구단 입력'.
+ * 안A (피그마 302:29939 / 29971 / 30006 / 30038 / 30073) — 큰 줄에서 'N경기 / ' 를 뺐다 (D-106)
+ * - 필드: '10골' + [선발 9  경고 2  퇴장 0]
+ * - 골레이로: '실점 18' + [선발 12  득점 0  경고 1  퇴장 0], 출처 줄 끝에 ' / 실점: 구단 입력'.
  *   실점 줄을 하나도 넣지 않았으면 '실점 -' (0 이라고 적지 않는다)
- * - 0경기: '0경기' + '2026-27 시즌 출장 기록이 아직 없습니다'
+ * - 기록지 줄이 없음: 큰 줄 없이 '2026-27 시즌 출장 기록이 아직 없습니다'
  */
 export function seasonRecord(input: {
   player: Pick<Player, "id" | "position">;
@@ -59,8 +60,8 @@ export function seasonRecord(input: {
 }): SeasonRecord {
   const { player, season } = input;
   const n = seasonNumbers(player.id, season.league, input.rows);
-  if (n.apps === 0) return { kind: "none", big: "0경기", guide: `${season.league.season} 시즌 출장 기록이 아직 없습니다` };
-  const source = `출장/선발/득점/경고/퇴장: ${season.label} 기록지 / 자료: ${input.sourceName}`;
+  if (n.apps === 0) return { kind: "none", guide: `${season.league.season} 시즌 출장 기록이 아직 없습니다` };
+  const source = `선발/득점/경고/퇴장: ${season.label} 기록지 / 자료: ${input.sourceName}`;
   const cards: RecordItem[] = [
     { label: "경고", value: n.yellows, card: "yellow" },
     { label: "퇴장", value: n.reds, card: "red" },
@@ -69,10 +70,10 @@ export function seasonRecord(input: {
     const gk = input.gk.find((g) => g.playerId === player.id && g.competition === season.league.competition);
     return {
       kind: "played",
-      big: `${n.apps}경기 / 실점 ${gk ? gk.conceded : "-"}`,
+      big: `실점 ${gk ? gk.conceded : "-"}`,
       small: [{ label: "선발", value: n.starts }, { label: "득점", value: n.goals }, ...cards],
       source: `${source} / 실점: 구단 입력`,
     };
   }
-  return { kind: "played", big: `${n.apps}경기 / ${n.goals}골`, small: [{ label: "선발", value: n.starts }, ...cards], source };
+  return { kind: "played", big: `${n.goals}골`, small: [{ label: "선발", value: n.starts }, ...cards], source };
 }

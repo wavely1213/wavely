@@ -1,7 +1,7 @@
 // 선수 상세(프로필 칸·시즌 합류·검색 설명) 단위 테스트 — 실행: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findPlayerJoin, findPlayerNews, linksToPlayer, mentionsName, playerAppsLine, playerDescription, playerNeighbors, playerRecordLine, profileRows, seasonLabel, seasonStartYear, statsSeasonStartYear } from "../src/lib/player-profile.ts";
+import { findPlayerJoin, findPlayerNews, linksToPlayer, mentionsName, playerDescription, playerNeighbors, playerRecordLine, profileRows, seasonLabel, seasonStartYear, statsSeasonStartYear } from "../src/lib/player-profile.ts";
 import type { NewsPost, Player } from "../src/types/index.ts";
 
 const post = (id: string, title: string, date: string, category: NewsPost["category"] = "news"): NewsPost => ({
@@ -53,13 +53,13 @@ test("findPlayerJoin: 가장 최근 인사 소식이 이적이면 없음, 같은
   assert.equal(findPlayerJoin({ name: "강민원", sameNameCount: 1, posts: join, statsSeason: "기록 없음" }), null);
 });
 
-test("profileRows: 빈 칸은 빼고, 합류 선수는 출전/득점 대신 합류", () => {
+test("profileRows: 빈 칸은 빼고, 합류 선수는 득점 대신 합류, 출전 칸 없음 (D-106)", () => {
   const join = { season: "2026-27", post: post("a", "x", "2026-10-16") };
   assert.deepEqual(profileRows(player(), "아라", join), [["포지션", "아라 (ALA)"], ["합류", "2026-27 시즌"]]);
-  assert.deepEqual(profileRows(player(), "아라", null), [["포지션", "아라 (ALA)"], ["출전", "0경기"], ["득점", "0골"]]);
+  assert.deepEqual(profileRows(player(), "아라", null), [["포지션", "아라 (ALA)"], ["득점", "0골"]]);
   const full = player({ number: 7, birth: "2000-01-02", heightCm: 178, stats: { apps: 12, goals: 3, assists: 2 } });
   assert.deepEqual(profileRows(full, "아라", join), [
-    ["등번호", "7"], ["포지션", "아라 (ALA)"], ["생년월일", "2000-01-02"], ["신장", "178cm"], ["출전", "12경기"], ["득점", "3골"], ["도움", "2개"],
+    ["등번호", "7"], ["포지션", "아라 (ALA)"], ["생년월일", "2000-01-02"], ["신장", "178cm"], ["득점", "3골"], ["도움", "2개"],
   ]);
   // 등번호 0번도 보인다
   assert.deepEqual(profileRows(player({ number: 0, stats: { apps: 1, goals: 0, assists: 0 } }), "아라", null)[0], ["등번호", "0"]);
@@ -72,7 +72,7 @@ test("playerDescription: 기록 / 합류 / 둘 다 없음", () => {
   assert.equal(playerDescription({ ...base, player: player(), join: null }), "강민원 (아라) - 서울은평 덴포스 선수.");
   assert.equal(
     playerDescription({ ...base, player: player({ stats: { apps: 12, goals: 3, assists: 0 } }), join }),
-    "강민원 (아라) - 서울은평 덴포스 선수. 2025-26 시즌 12경기 3골",
+    "강민원 (아라) - 서울은평 덴포스 선수. 2025-26 시즌 3골",
   );
 });
 
@@ -119,18 +119,13 @@ test("findPlayerNews: 동명이인(BR-025)은 선수 페이지 주소가 있는 
   assert.deepEqual(findPlayerNews({ name: "김종호", slug: "no-22", sameNameCount: 2, posts }), []);
 });
 
-test("playerRecordLine: '12경기 / 10골', 득점 0도 그대로, 도움은 있을 때만, 합류 선수는 null", () => {
+test("playerRecordLine: '10골' (출전 수 없음, D-106), 득점 0도 그대로, 도움은 있을 때만, 합류 선수는 null", () => {
   const join = { season: "2026-27", post: {} as NewsPost };
-  assert.equal(playerRecordLine({ stats: { apps: 12, goals: 10, assists: 0 } }, null), "12경기 / 10골");
-  assert.equal(playerRecordLine({ stats: { apps: 3, goals: 0, assists: 0 } }, null), "3경기 / 0골");
-  assert.equal(playerRecordLine({ stats: { apps: 5, goals: 1, assists: 2 } }, null), "5경기 / 1골 / 2도움");
+  assert.equal(playerRecordLine({ stats: { apps: 12, goals: 10, assists: 0 } }, null), "10골");
+  assert.equal(playerRecordLine({ stats: { apps: 3, goals: 0, assists: 0 } }, null), "0골");
+  assert.equal(playerRecordLine({ stats: { apps: 5, goals: 1, assists: 2 } }, null), "1골 / 2도움");
   assert.equal(playerRecordLine({ stats: { apps: 0, goals: 0, assists: 0 } }, join), null);
-  assert.equal(playerRecordLine({ stats: { apps: 0, goals: 0, assists: 0 } }, null), "0경기 / 0골");
-});
-
-test("playerAppsLine: 출전 1경기 이상만", () => {
-  assert.equal(playerAppsLine({ stats: { apps: 9, goals: 0, assists: 0 } }, "2025-26"), "2025-26 출전 9경기");
-  assert.equal(playerAppsLine({ stats: { apps: 0, goals: 0, assists: 0 } }, "2025-26"), null);
+  assert.equal(playerRecordLine({ stats: { apps: 0, goals: 0, assists: 0 } }, null), "0골");
 });
 
 test("playerNeighbors: 목록 순서 앞뒤, 처음/끝은 null", () => {

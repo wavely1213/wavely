@@ -80,7 +80,7 @@ export default async function PlayerPage({ params }: PageProps<"/team/players/[s
         record={record}
         season={seasonRec}
         joinSeason={record || seasonRec ? null : (join?.season ?? null)}
-        source={isLiveData() ? `출전/득점: ${LEAGUE.statsSeason} 기록 / 자료: ${LEAGUE.source}` : null}
+        source={isLiveData() ? `득점: ${LEAGUE.statsSeason} 기록 / 자료: ${LEAGUE.source}` : null}
       />
       <div className="container">
         {/* 관련 소식 (BR-031, D-068) — 12개씩 더 보기, 없으면 숨김. '영입 소식 보기' 버튼은 없음 */}

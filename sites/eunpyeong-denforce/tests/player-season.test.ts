@@ -41,13 +41,13 @@ test("seasonRecord: 안A 필드 선수 (피그마 302:29944 문구)", () => {
   const r = seasonRecord({ player: player(), season: { label: "2026-27 FK1리그", league: L2627 }, rows: [row()], gk: [], sourceName: "한국풋살연맹" });
   assert.deepEqual(r, {
     kind: "played",
-    big: "12경기 / 10골",
+    big: "10골",
     small: [
       { label: "선발", value: 9 },
       { label: "경고", value: 2, card: "yellow" },
       { label: "퇴장", value: 0, card: "red" },
     ],
-    source: "출장/선발/득점/경고/퇴장: 2026-27 FK1리그 기록지 / 자료: 한국풋살연맹",
+    source: "선발/득점/경고/퇴장: 2026-27 FK1리그 기록지 / 자료: 한국풋살연맹",
   });
 });
 
@@ -59,22 +59,32 @@ test("seasonRecord: 안A 골레이로 — 실점은 구단 입력, 없으면 '-'
   const r = seasonRecord({ player: gkPlayer, season, rows, gk, sourceName: "한국풋살연맹" });
   assert.deepEqual(r, {
     kind: "played",
-    big: "12경기 / 실점 18",
+    big: "실점 18",
     small: [
       { label: "선발", value: 12 },
       { label: "득점", value: 0 },
       { label: "경고", value: 1, card: "yellow" },
       { label: "퇴장", value: 0, card: "red" },
     ],
-    source: "출장/선발/득점/경고/퇴장: 2026-27 FK1리그 기록지 / 자료: 한국풋살연맹 / 실점: 구단 입력",
+    source: "선발/득점/경고/퇴장: 2026-27 FK1리그 기록지 / 자료: 한국풋살연맹 / 실점: 구단 입력",
   });
   const none = seasonRecord({ player: gkPlayer, season, rows, gk: [], sourceName: "한국풋살연맹" });
-  assert.equal(none.big, "12경기 / 실점 -");
+  assert.equal(none.kind === "played" && none.big, "실점 -");
 });
 
-test("seasonRecord: 0경기 + 안내 줄 (피그마 302:30078)", () => {
+test("seasonRecord: 기록지 줄 없음 → 안내 줄만 (피그마 302:30078 에서 '0경기' 큰 줄을 뺌, D-106)", () => {
   const r = seasonRecord({ player: player(), season: { label: "2026-27 FK1리그", league: L2627 }, rows: [], gk: [], sourceName: "한국풋살연맹" });
-  assert.deepEqual(r, { kind: "none", big: "0경기", guide: "2026-27 시즌 출장 기록이 아직 없습니다" });
+  assert.deepEqual(r, { kind: "none", guide: "2026-27 시즌 출장 기록이 아직 없습니다" });
+});
+
+test("공개 문구에 출전 수(N경기) 없음 (D-106)", () => {
+  const s = { label: "2026-27 FK1리그", league: L2627 };
+  const all = [
+    seasonRecord({ player: player(), season: s, rows: [row()], gk: [], sourceName: "한국풋살연맹" }),
+    seasonRecord({ player: player({ position: "GK" }), season: s, rows: [row()], gk: [{ competition: COMP, playerId: "p1", games: 12, conceded: 3 }], sourceName: "한국풋살연맹" }),
+    seasonRecord({ player: player(), season: s, rows: [], gk: [], sourceName: "한국풋살연맹" }),
+  ];
+  assert.ok(!/\d+경기|출전|출장\//.test(JSON.stringify(all)), JSON.stringify(all));
 });
 
 test("문구에 중간점 없음", () => {

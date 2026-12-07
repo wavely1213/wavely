@@ -580,8 +580,8 @@ export type ClubRosterRow = { no: number; name: string; position: string };
 | `/match/results`, 홈 `MatchStrip`, 피그마 피드 `lastResult` | 결과와 득점자 줄이 기록지 기준으로 바뀐다('상대 자책골' 포함). `/match/results` 표는 이미 라운드 열과 득점자 줄이 있어(`MatchTable.tsx:39`) 그대로 '라운드별 우리 결과'가 된다 | 없음 |
 | `/match/schedule`, `Hero` 다음 홈경기 | 결과가 들어오면 예정 목록에서 빠진다(BR-003) | 없음 |
 | `/match/standings`, `StandingsWidget` | 순위가 연맹 스코어로 자동(BR-034) | 없음 |
-| `/team/players` 카드 '{시즌} 출전 N경기' | 기록 시즌이 `resolveStatsSeason` 으로 정해진다. `stats_live` 전에는 지금과 같음 | `repo.ts`, `team/players/page.tsx`, `player-profile.ts` |
-| `/team/players/[slug]` 기록 줄, `profileRows`, `playerDescription`, 출처 줄 '출전/득점: {시즌} 기록 / 자료: 한국풋살연맹' | 같은 값. 출처 줄의 시즌 이름만 바뀐다 | 같음 |
+| `/team/players` 카드 '{시즌} 출전 N경기' | 기록 시즌이 `resolveStatsSeason` 으로 정해진다. `stats_live` 전에는 지금과 같음. **→ D-106(2026-12-07): 카드 아래 출전 줄과 목록 출처 줄을 없앰** | `repo.ts`, `team/players/page.tsx`, `player-profile.ts` |
+| `/team/players/[slug]` 기록 줄, `profileRows`, `playerDescription`, 출처 줄 '출전/득점: {시즌} 기록 / 자료: 한국풋살연맹' | 같은 값. 출처 줄의 시즌 이름만 바뀐다. **→ D-106: 공개 문구에서 출전 수(N경기)를 뺌 — '10골', '득점: {시즌} 기록 / 자료: …'** | 같음 |
 
 **코드 변경 (C7)**
 - `src/lib/data/db-source.ts`: `kflLeagues()` (`league_seq, season, competition, active, stats_live`), `seasonStats()` (`player_season_stats` 의 `competition, season, player_id, apps, starts, goals, yellows, reds`). 정적 모드 `static-source.ts` 는 둘 다 `[]`.
@@ -715,7 +715,7 @@ namuEditSummary(competition, round): string // '키움증권 2026-27 FK리그1 3
 **시즌 문단**
 - 요약 줄: `'''{competition}''': {rank}위 ({played}경기 {w}승 {d}무 {l}패, 승점 {pts}, {gf}득점 {ga}실점, 득실차 {gd})[* {N}R 종료({날짜}) 기준. 출처: [[http://www.futsal.or.kr/mng_gameLeagueRead.action?league_seq={league_seq}|한국풋살연맹]]]` (지금 116). 시즌이 끝나면 '기준' 대신 '최종'. 값은 `standings` + `byRank`(BR-001). 득실차는 `+5`/`0`/`-3`.
 - 접기 (b) 경기 결과: 라운드, 날짜, 구분(DB `is_home`: 홈/원정, 중립 경기장도 사이트대로 원정, 소유자 결정 8), 상대, 스코어(우리 : 상대, 경기 전 `-`), 결과 칸, 득점자(`matches.scorers` 그대로, 없으면 `-`). 그 시즌 득점자 값이 하나도 없으면 득점자 열을 뺀다. 아래 줄: '스코어는 서울은평 덴포스 득점 : 상대 득점 순. {N}R 종료({날짜}) 기준.' + 연맹 기록 링크 각주(링크만, 원문 안 옮김).
-- 접기 (c) 선수별 기록: **출전 기록이 있는 시즌만**(2026-27 부터). 열: 번호, 이름, 포지션, 출전, 득점, 경고, 퇴장. **도움 열 없음**(연맹 기록 없음, 소유자 결정 8). 퇴장 열은 기본으로 넣는다(기록지에 있는 사실, 바꾸려면 상수 하나).
+- 접기 (c) 선수별 기록: **출전 기록이 있는 시즌만**(2026-27 부터). 열: 번호, 이름, 포지션, 출전, 득점, 경고, 퇴장. **(D-106: 사이트는 출전 수를 숨김 — 이 표를 만들 때 출전 열을 넣을지 소유자 확인)** **도움 열 없음**(연맹 기록 없음, 소유자 결정 8). 퇴장 열은 기본으로 넣는다(기록지에 있는 사실, 바꾸려면 상수 하나).
   - 행: 그 시즌 연결된 출전이 있는 모든 선수(비활동 포함, 검토 21). 떠난 선수에 표시를 붙이지 않는다(나무위키 관례상 '†' 등은 다른 뜻이고, 떠난 사유도 쓰지 않음). 선수단 문단에서만 빠진다.
   - 번호: 그 시즌 출전 줄에서 가장 많이 쓴 등번호(같으면 최근 경기).
   - 합계 행: 득점/경고/퇴장 합(출전 칸 `-`). 상대 자책골이 있으면 아래 줄에 '상대 자책골 N 별도'.

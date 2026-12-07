@@ -7,10 +7,10 @@ import styles from "./PlayerHero.module.css";
 
 /**
  * 선수 상세 머리 (리디자인 2차 시안 PlayerHero 132:816, D-068, BR-031) — 전폭 black-soft 면.
- * 사진(FitImage 3:4, 폭 400) + 포지션 라벨(yellow) + h1 이름 + 기록 '12경기 / 10골'(출처 줄) 또는 '합류 2026-27 시즌'.
+ * 사진(FitImage 3:4, 폭 400) + 포지션 라벨(yellow) + h1 이름 + 기록 '10골'(출처 줄) 또는 '합류 2026-27 시즌'. 출전 수는 보이지 않는다(D-106).
  * 등번호는 확정됐을 때만 이름 앞 'No.' (BR-025).
  * season 이 있으면(연맹 기록 공개 켜짐) 기록 줄 안A (피그마 302:29926 [확정 2026-11-16]): 큰 줄 + 작은 줄 [선발 (득점) 경고 퇴장] + 출처 줄,
- * 0경기면 '0경기' + 안내 줄.
+ * 기록지 줄이 없으면 안내 줄만.
  */
 export function PlayerHero({
   player,
@@ -22,7 +22,7 @@ export function PlayerHero({
 }: {
   player: Player;
   positionLabel: string;
-  /** '12경기 / 10골' — 합류 선수면 null */
+  /** '10골' — 합류 선수면 null */
   record: string | null;
   /** 연맹 기록 시즌 기록 줄 (안A) — 있으면 record 대신 */
   season?: SeasonRecord | null;
@@ -53,9 +53,9 @@ export function PlayerHero({
           </h1>
           {season ? (
             <>
-              <p className={styles.record}>{season.big}</p>
               {season.kind === "played" ? (
                 <>
+                  <p className={styles.record}>{season.big}</p>
                   <ul className={styles.small}>
                     {season.small.map((item) => (
                       <li key={item.label} className={styles.item}>

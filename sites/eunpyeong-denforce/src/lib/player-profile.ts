@@ -1,5 +1,6 @@
 // 선수 상세 — 프로필 칸, '시즌 합류' 표시, 검색 설명 (순수 함수, 테스트: player-profile.test.ts)
-// 기록 시즌(LEAGUE.statsSeason) 뒤에 영입된 선수는 '출전 0경기 / 득점 0골' 대신 'OOOO-OO 시즌 합류'를 보인다.
+// 기록 시즌(LEAGUE.statsSeason) 뒤에 영입된 선수는 '득점 0골' 대신 'OOOO-OO 시즌 합류'를 보인다.
+// 공개 화면에는 출전(경기 수)을 보이지 않는다 (D-106, BR-038) — apps 는 '기록 없음/합류' 판단에만 쓴다.
 // 아래에는 그 선수 관련 소식(구단뉴스/공지사항) 미리보기 카드 — findPlayerNews (D-068).
 // 오늘 날짜를 쓰지 않는다 — 소식 날짜로 시즌을 정해서, 캐시된 화면도 날이 바뀌어 틀어지지 않게.
 import type { NewsCategory, NewsPost, Player } from "@/types";
@@ -56,7 +57,7 @@ export function findPlayerJoin(input: { name: string; slug?: string; sameNameCou
   return null;
 }
 
-/** 프로필 칸 (이름표, 값) — 값이 없는 칸(등번호·생년월일·신장)은 뺀다. 합류 선수는 출전/득점 대신 '합류' 칸 */
+/** 프로필 칸 (이름표, 값) — 값이 없는 칸(등번호·생년월일·신장)은 뺀다. 합류 선수는 득점 대신 '합류' 칸. 출전 칸 없음(D-106) */
 export function profileRows(player: Player, positionLabel: string, join: PlayerJoin | null): Array<[string, string]> {
   const rows: Array<[string, string]> = [];
   if (player.number != null) rows.push(["등번호", String(player.number)]);
@@ -68,13 +69,13 @@ export function profileRows(player: Player, positionLabel: string, join: PlayerJ
     rows.push(["합류", `${join.season} 시즌`]);
     return rows;
   }
-  rows.push(["출전", `${apps}경기`], ["득점", `${goals}골`]);
+  rows.push(["득점", `${goals}골`]);
   // 도움은 연맹이 공개하지 않아 기록이 있을 때만 보여준다
   if (assists > 0) rows.push(["도움", `${assists}개`]);
   return rows;
 }
 
-/** 검색·미리보기 설명 — '강민원 (아라) - 서울은평 덴포스 선수. 2026-27 시즌 합류' / '… 선수. 2025-26 시즌 12경기 3골' */
+/** 검색·미리보기 설명 — '강민원 (아라) - 서울은평 덴포스 선수. 2026-27 시즌 합류' / '… 선수. 2025-26 시즌 3골' (출전 수 없음, D-106) */
 export function playerDescription(input: {
   player: Player;
   positionLabel: string;
@@ -88,7 +89,7 @@ export function playerDescription(input: {
   if (apps === 0 && goals === 0) return join ? `${head} ${join.season} 시즌 합류` : head;
   const year = statsSeasonStartYear(statsSeason);
   const season = year != null ? `${seasonLabel(year)} 시즌 ` : "";
-  return `${head} ${season}${apps}경기 ${goals}골`;
+  return `${head} ${season}${goals}골`;
 }
 
 /** 선수 상세 '관련 소식'에 넣는 분류 — 구단뉴스와 공지사항만 (소유자 2026-11-09, D-068) */
@@ -126,18 +127,13 @@ export function findPlayerNews(input: { name: string; slug: string; sameNameCoun
 }
 
 /**
- * 선수 상세 머리(PlayerHero)의 기록 줄 — '12경기 / 10골'(득점 0이면 '0골' 그대로), 도움은 0보다 클 때만 '/ 2도움'.
+ * 선수 상세 머리(PlayerHero)의 기록 줄 — '10골'(득점 0이면 '0골' 그대로), 도움은 0보다 클 때만 '/ 2도움'. 출전 수 없음(D-106).
  * 합류 선수(기록 시즌 뒤 영입, 출전/득점 0)는 null — 대신 '합류 2026-27 시즌'.
  */
 export function playerRecordLine(player: Pick<Player, "stats">, join: PlayerJoin | null): string | null {
   const { apps, goals, assists } = player.stats;
   if (join && apps === 0 && goals === 0) return null;
-  return [`${apps}경기`, `${goals}골`, ...(assists > 0 ? [`${assists}도움`] : [])].join(" / ");
-}
-
-/** 선수 목록 카드 아래 출전 줄(구분안 2, BR-025 동명이인 구분) — 출전 1경기 이상만 '2025-26 출전 9경기', 아니면 null(높이만 비움) */
-export function playerAppsLine(player: Pick<Player, "stats">, statsSeasonLabel: string): string | null {
-  return player.stats.apps > 0 ? `${statsSeasonLabel} 출전 ${player.stats.apps}경기` : null;
+  return [`${goals}골`, ...(assists > 0 ? [`${assists}도움`] : [])].join(" / ");
 }
 
 /** 목록 순서(포지션 → 번호 → 이름)에서 앞뒤 선수 — 처음/끝이면 null */
