@@ -7,7 +7,7 @@ import styles from "./PlayerHero.module.css";
 
 /**
  * 선수 상세 머리 (리디자인 2차 시안 PlayerHero 132:816, D-068, BR-031) — 전폭 black-soft 면.
- * 사진(FitImage 3:4, 폭 400) + 포지션 라벨(yellow) + h1 이름 + 기록 '10골'(출처 줄) 또는 '합류 2026-27 시즌'. 출전 수는 보이지 않는다(D-106).
+ * 사진(3:4 칸 꽉 채움, 폭 400 — 흐린 여백 없음 D-107) + 포지션 라벨(yellow) + h1 이름 + 기록 '10골'(출처 줄) 또는 '합류 2026-27 시즌'. 출전 수는 보이지 않는다(D-106).
  * 등번호는 확정됐을 때만 이름 앞 'No.' (BR-025).
  * season 이 있으면(연맹 기록 공개 켜짐) 기록 줄 안A (피그마 302:29926 [확정 2026-11-16]): 큰 줄 + 작은 줄 [선발 (득점) 경고 퇴장] + 출처 줄,
  * 기록지 줄이 없으면 안내 줄만.
@@ -36,7 +36,7 @@ export function PlayerHero({
       <div className={`container ${styles.inner}`}>
         <div className={styles.photo}>
           {player.photo ? (
-            <FitImage src={player.photo} alt={player.name} sizes="(max-width: 720px) 100vw, 400px" priority />
+            <FitImage src={player.photo} alt={player.name} sizes="(max-width: 720px) 100vw, 400px" priority fit="cover" />
           ) : (
             <EmblemFallback label={player.number ?? undefined} />
           )}

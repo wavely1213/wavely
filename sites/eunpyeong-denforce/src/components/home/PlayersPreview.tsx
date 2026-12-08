@@ -14,7 +14,7 @@ import styles from "./Tabs.module.css";
 
 /**
  * 메인 선수단 (리디자인 D-067, 검정 면 — D-005 변경) — 포지션 탭 + 카드 4장씩(화살표 44 + 점), 휴대폰은 스와이프.
- * 등번호는 확정 전이라 보이지 않는다 (BR-025, 번호 off 기본). 사진은 FitImage(WELCOME 포스터와 촬영본이 섞여 있음, D-050).
+ * 등번호는 확정 전이라 보이지 않는다 (BR-025, 번호 off 기본). 사진은 3:4 칸에 꽉 채움 — 흐린 여백 없음 (D-107, 소유자 2026-12-07).
  */
 export function PlayersPreview({ groups }: { groups: Array<[Position, Player[]]> }) {
   const [pos, setPos] = useState<Position>(groups[0]?.[0] ?? "GK");
@@ -42,7 +42,7 @@ export function PlayersPreview({ groups }: { groups: Array<[Position, Player[]]>
           {players.map((p) => (
             <Link key={p.slug} href={`/team/players/${p.slug}`} className={cards.card}>
               <span className={cards.photo}>
-                {p.photo ? <FitImage src={p.photo} sizes="(max-width: 720px) 80vw, 282px" /> : <EmblemFallback />}
+                {p.photo ? <FitImage src={p.photo} sizes="(max-width: 720px) 80vw, 282px" fit="cover" /> : <EmblemFallback />}
               </span>
               {/* 이름 옆 주장단 C / VC (D-093, 피그마 252:26286 — 검정 면에도 같은 파랑 배지) */}
               <span className={cards.nameRow}>
