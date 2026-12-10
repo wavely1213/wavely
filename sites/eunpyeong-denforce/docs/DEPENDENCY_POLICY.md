@@ -46,5 +46,6 @@
 | react / react-dom 19.3 | UI | next 동반 |
 | @supabase/supabase-js 2.117.3 | DB·저장소 클라이언트 | 소유자 선택(Supabase, D-007). MIT |
 | @supabase/ssr 0.12.7 | 쿠키 세션 (서버 컴포넌트·액션·proxy) | Next App Router 공식 연동. MIT |
+| @vercel/analytics 2.0.1 | 방문자 통계 (Vercel Web Analytics, 공개 화면만) | 호스팅과 같은 Vercel 공식, 쿠키 없음, 의존성 없음. MIT. 소유자 승인 2026-12-10 (D-108) |
 | eslint + eslint-config-next | 린트 | create-next-app 기본 |
 | typescript | 타입 | strict |

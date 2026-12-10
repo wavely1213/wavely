@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { SiteRootMarker } from "@/components/layout/SiteRootMarker";
@@ -27,6 +28,8 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <Footer />
+      {/* 방문자 통계 (Vercel Web Analytics, D-108) — 공개 화면에만. 쿠키 없음, 관리자 화면은 이 레이아웃 밖이라 세지 않는다 */}
+      <Analytics />
     </div>
   );
 }
