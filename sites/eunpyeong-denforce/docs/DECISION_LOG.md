@@ -30,7 +30,7 @@
 <!-- 여기서부터 최신 항목을 위에 추가 -->
 
 ## D-109 | 2026-12-10 | 속도 측정은 Vercel Speed Insights(공식 패키지 @vercel/speed-insights)로, 공개 화면에만
-- **상태**: 채택 (소유자 2026-12-10 "속도 측정도 켜주고" — D-108 과 같은 방식). 대시보드 Speed Insights 'Enable' 은 소유자가 누른 뒤 배포한다(스크립트 주소를 Vercel 이 빌드 때 넣음).
+- **상태**: ~~채택~~ → **철회 2026-12-10** (소유자: Speed Insights 화면에 종합 점수(Real Experience Score)가 "Available in Plus / Upgrade" 로 나오자 "업그레이드 해야 하는거면 패스", "그냥 인사이트 까지만 해줘"). 코드(ca4f2cc)는 운영에 배포된 적 없이 다음 커밋에서 뺐다 — `<SpeedInsights />`·`@vercel/speed-insights` 제거. 다시 켜려면 이 항목을 되살리고 대시보드 Enable 후 배포. (처음 상태: 채택, 소유자 2026-12-10 "속도 측정도 켜주고".)
 - **결정**: `@vercel/speed-insights` 2.1.1(정확 버전 고정, Apache-2.0, 의존성 없음, 2026-11-26 출시)의 `<SpeedInsights />` 를 `(site)/layout.tsx` 에 `<Analytics />` 옆에 둔다. 실제 방문자의 로딩 속도(LCP, INP, CLS 등)를 페이지별로 모은다. 관리자 화면은 세지 않는다. 보는 곳: Vercel 대시보드 › eunpyeong-denforce › Speed Insights.
 - **버린 대안**: 직접 web-vitals 로 재서 DB 에 쌓기 — 새 표·공개 쓰기 경로·집계 화면을 다 만들어야 함.
 - **영향/제약**: 요금제별 무료 수집량을 넘으면 Vercel 이 수집을 멈추거나 요금을 안내한다(대시보드에서 확인).
