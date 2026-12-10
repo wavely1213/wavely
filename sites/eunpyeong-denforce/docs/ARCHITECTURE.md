@@ -54,6 +54,7 @@ proxy.ts (/admin/*) ─→ 세션 쿠키 갱신만 (권한 판단 X)
 | 홈페이지 내용(총괄 관리자) | /src/lib/content/(fields·lists·sections·values·views·markup).ts, app/admin/(panel)/content, getSiteContent()·getContentList() | 화면 곳곳 문구·사진(site_content, 바꾼 값만 저장)·목록(content_items) — 키·기본값·검사는 코드 목록이 정한다 (D-046). 푸터 정보 줄은 '**이름표** 값' + {값 이름} 글(markup.ts, 편집기 MarkupEditor, D-048). 탭: 공통·메인·구단소개·엠블럼/유니폼(D-049) — 목록 칸 형식 lines(한 줄에 하나)·hex(색 코드) |
 | 관리자 대시보드 알림 | /src/lib/admin/alerts.ts, app/admin/(panel)/page.tsx, /src/config/admin-pages.ts | 구단뉴스 영입/이적 제목 ↔ 선수·스태프 명단, 등번호 겹침, '준비 중' 빈 곳 — 순수 함수 (D-048) |
 | 인스타그램 자동 반영 | /supabase/functions/instagram-sync/(index.ts 서버 함수, embed.ts·plan.ts·korean.ts 순수), 마이그레이션 20261023100000~120000, /src/app/admin/(panel)/instagram, /src/lib/admin/instagram.ts, alerts.ts instagramAlerts | pg_cron 15분 → 서버 함수가 공개 임베드 최근 6개 중 처음 보는 게시물을 BR-029 규칙대로 넣고 instagram_posts 에 기록 (D-065). 사이트 코드는 기록만 읽는다. 순수 모듈은 테스트와 수동 스크립트(/scripts/instagram/check.ts, upload.ts)도 같이 쓴다 |
+| 관리자 인사이트 | /src/lib/admin/insights.ts(순수 — 한국 시간 기간·응답 읽기·이름표·비율), /src/lib/admin/insights-api.ts(server-only — 토큰·조회·5분 메모리 캐시), /src/config/insights.ts(팀·프로젝트 ID 등 고정값), app/admin/(panel)/insights | 홈페이지 방문자 통계(Vercel Web Analytics) 를 Vercel 조회 API 로 읽어 기간별로 정리 (D-110) |
 | 관리자 메뉴 | /src/config/admin-nav.ts | 관리자 사이드바 묶음·순서(ADMIN_NAV_GROUPS), 등급별 메뉴(navGroupsFor)·첫 화면(homeFor), 휴대폰 메뉴 버튼은 AdminNav.tsx 의 AdminMenu (D-048, D-057) |
 | 관리자 등급 | /src/lib/admin/roles.ts(순수), auth.ts, review.ts, accounts.ts(순수), app/admin/(panel)/accounts | 최고 관리자/관리자/미디어, 미디어 글 권한(allowedFlags·canEditPost), 검토 대기(isPendingReview), 관리자 계정 화면 — 실제로 막는 것은 DB(RLS/트리거) (D-057) |
 | 지도 설정 | /src/config/map.ts | 홈구장 네이버 장소(번호·좌표), 네이버 지도 키(NEXT_PUBLIC_NAVER_MAP_KEY_ID) — D-026 |
@@ -90,9 +91,9 @@ DB 진실의 원천: `supabase/migrations/*.sql`. 실데이터 적재본: `supab
 ## 6. 횡단 관심사 처리 방식
 
 - **에러 처리**: 공개 — 없는 slug/카테고리는 `notFound()`. DB 조회 실패는 throw (에러 페이지). 관리자 — 액션은 `ActionState`(message·errors·values)로 돌려주고 DB 오류는 `dbErrorMessage()` 로 내부 정보 없이 변환
-- **캐시**: 공개 조회는 `'use cache'` + `cacheTag(TAGS.x)` + `cacheLife('minutes')`. 관리자 저장 시 `updateTag(TAGS.x)` (서버 액션에서 redirect 전에)
+- **캐시**: 공개 조회는 `'use cache'` + `cacheTag(TAGS.x)` + `cacheLife('minutes')`. 관리자 저장 시 `updateTag(TAGS.x)` (서버 액션에서 redirect 전에). 관리자 쪽에서는 `'use cache'` 를 쓰지 않는다 — `'use cache'` 함수는 서버 참조로 등록돼 직접 POST 로 부를 수 있고 스스로 권한을 확인할 수 없다. 인사이트의 Vercel 조회(`lib/admin/insights-api.ts`)는 그래서 모듈 메모리 5분(성공만, 서버 인스턴스마다) (D-110)
 - **로깅**: 없음
-- **설정/환경변수 접근**: 고정값은 `src/config/site.ts`, Supabase 는 `src/lib/supabase/config.ts` 를 통해서만
+- **설정/환경변수 접근**: 고정값은 `src/config/site.ts`, Supabase 는 `src/lib/supabase/config.ts` 를 통해서만. 서버 전용 비밀 값은 쓰는 곳 한 곳에서만 — `SITE_REVALIDATE_SECRET` 은 `app/api/revalidate/route.ts`, `VERCEL_INSIGHTS_TOKEN` 은 `lib/admin/insights-api.ts`(server-only)
 - **인증/인가 체크 위치**: DB RLS(`is_admin()`) + 관리자 페이지 본문(`requireAdminPage`) + 모든 서버 액션(`requireAdminAction`). 레이아웃·proxy 는 권한 경계가 아니다
 
 ## 7. AI 작업 시 구조 관련 규칙

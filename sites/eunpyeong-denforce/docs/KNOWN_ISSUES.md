@@ -27,6 +27,13 @@
 
 <!-- 최신 항목을 위에 추가. 심각도 '높음'은 발견 즉시 소유자에게 별도 보고 -->
 
+## I-082 | 2026-12-10 | 관리자 '인사이트'는 실제 토큰으로 조회해 본 적이 없다 (D-110)
+- **상태**: 열림
+- **심각도**: 낮음(관리자 화면 표시)
+- **증상/내용**: 토큰이 아직 없어 이 코드로 Vercel REST(`/v1/query/web-analytics/visits/aggregate`)를 불러 보지 못했다. 조사(읽기 전용 MCP 조회) 결과에 기대는 부분: ① 응답 본문 `{ data: [...] }` (MCP 는 `{ result }` 로 한 겹 더 — 둘 다 읽음) ② 동적 페이지의 route 표기(`@vercel/analytics` 2.0.1 의 computeRoute 로 만든 `/team/players/[slug]` 등으로 가정 — 구단뉴스는 `/[category]/news/[id]` 로 옴, 실제 주소로 와도 이름이 붙게 함) ③ Web Analytics 꺼짐 오류(402 또는 not_enabled/disabled 코드로 가정 — 본 적 없음) ④ 조회 한도(문서에 없음, 30일 화면 처음 열 때 최대 37번) ⑤ 프로젝트 하나만 고른 토큰이 이 API 를 부를 수 있는지 ⑥ 방문자 수가 여러 날에 걸쳐 같은 사람을 한 번만 세는지(화면에는 '다시 셀 수 있다'고 적음).
+- **위치**: `src/lib/admin/insights.ts`, `src/lib/admin/insights-api.ts`, `src/app/admin/(panel)/insights`
+- **해결 방향**: 소유자가 토큰을 넣고 배포한 뒤 오늘·7일·30일을 열어 숫자가 Vercel 대시보드와 같은지, 많이 본 페이지에 '선수 상세' 같은 이름이 붙는지 본다. 다르면 고치고 이 항목을 닫는다.
+
 ## I-081 | 2026-12-10 | 개발용 린트 도구 아래 cross-spawn 'critical' 취약점 (윈도우 전용)
 - **상태**: 열림
 - **심각도**: 낮음(운영 영향 없음) — npm audit 표시는 critical

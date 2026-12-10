@@ -6,7 +6,14 @@ export type AdminNavItem = { href: string; label: string; roles?: readonly Admin
 export type AdminNavGroup = { label: string | null; items: readonly AdminNavItem[] };
 
 export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
-  { label: null, items: [{ href: "/admin", label: "대시보드" }] },
+  {
+    label: null,
+    items: [
+      { href: "/admin", label: "대시보드" },
+      // 홈페이지 방문자 통계 (Vercel Web Analytics, D-110) — 최고 관리자/관리자만
+      { href: "/admin/insights", label: "인사이트" },
+    ],
+  },
   {
     label: "콘텐츠",
     items: [

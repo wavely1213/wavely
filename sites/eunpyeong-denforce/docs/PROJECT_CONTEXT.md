@@ -64,6 +64,7 @@
 
 - **로컬 개발 환경 준비**: `cd sites/eunpyeong-denforce && npm install && npm run dev`
 - **필요한 환경변수**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (둘 다 없으면 정적 데이터 모드). service_role 키는 쓰지 않는다
+  - 서버 전용(값은 소유자가 Vercel 에 넣음, `SECURITY_GUIDELINES.md` 1): `SITE_REVALIDATE_SECRET`(D-105, DB 변경 → 캐시 만료 — 없으면 /api/revalidate 503), `VERCEL_INSIGHTS_TOKEN`(D-110, 관리자 › 인사이트 — 없으면 설정 안내만 보임)
 - **실행 명령어**: `AGENTS.md` 5번 항목과 동일하게 유지
 - **배포 방법**: Vercel 프로젝트 `eunpyeong-denforce` (Root Directory `sites/eunpyeong-denforce`). Git 자동 배포 미연결(KNOWN_ISSUES I-011) — 연결 전에는 Vercel 대시보드 Redeploy 또는 API 로 배포. DB 는 Supabase 프로젝트 `eunpyeong-denforce` (와벨리 DB 와 별개)
 
@@ -72,6 +73,7 @@
 | 서비스 | 용도 | 키 관리 위치 |
 |---|---|---|
 | Supabase | DB·로그인·이미지 저장소 | Vercel 환경변수 (`docs/SUPABASE_SETUP.md`) |
+| Vercel Web Analytics | 공개 화면 방문 통계 수집(D-108), 관리자 › 인사이트에서 조회 API 로 읽기(D-110) | 수집은 키 없음 / 조회는 Vercel 환경변수 `VERCEL_INSIGHTS_TOKEN` (서버 전용, 소유자) |
 | Instagram (@eunpyeong_denforce) | 외부 링크, 26-27 선수단 변동·소식 출처 | 없음 |
 | 한국풋살연맹 (futsal.or.kr, HTTP) | 경기 결과·순위·선수 명단·기록 출처 (수동 수집, 이용 허락 확인 필요 I-013) | 없음 |
 
