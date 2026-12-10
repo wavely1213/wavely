@@ -315,7 +315,8 @@ export function routeLabel(route: string): RowLabel {
     ROUTE_LABEL[path] ??
     (category && category in NEWS_CATEGORY_LABEL ? NEWS_CATEGORY_LABEL[category as keyof typeof NEWS_CATEGORY_LABEL] : undefined) ??
     ROUTE_PATTERNS.find(([re]) => re.test(path))?.[1];
-  return label ? { label, sub: path.includes("[") ? null : path } : { label: path, sub: null };
+  // 메인("/")은 주소를 따로 적지 않는다 — "/ / 방문자 3명"처럼 구분 기호와 겹쳐 보임
+  return label ? { label, sub: path.includes("[") || path === "/" ? null : path } : { label: path, sub: null };
 }
 
 /** 우리 사이트 주소 — 사이트 안에서 옮겨 다닌 것 */

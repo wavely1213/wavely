@@ -302,10 +302,11 @@ test("routeLabel: 공개 페이지 전부에 한국어 이름이 있다 (새 페
   for (const r of routes) {
     const { label, sub } = routeLabel(r);
     assert.notEqual(label, r, `이름 없음: ${r}`);
-    // [slug] 같은 표기는 회색 글로 보이지 않는다
-    assert.equal(sub, r.includes("[") ? null : r);
+    // [slug] 같은 표기와 메인("/")은 회색 글로 보이지 않는다
+    assert.equal(sub, r.includes("[") || r === "/" ? null : r);
   }
   assert.equal(routeLabel("/").label, "메인");
+  assert.equal(routeLabel("/").sub, null);
   assert.equal(routeLabel("/team/players/[slug]").label, "선수 상세");
   assert.equal(routeLabel("/news/[category]/[id]").label, "구단소식 글");
   assert.equal(routeLabel("/match/standings/[season]").label, "지난 시즌 순위");
