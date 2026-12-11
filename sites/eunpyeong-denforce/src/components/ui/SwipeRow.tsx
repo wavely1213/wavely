@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
+import { Children, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { swipeMetrics } from "@/lib/swipe";
 import styles from "./SwipeRow.module.css";
 
@@ -21,6 +21,7 @@ function measure(el: HTMLElement): { step: number; count: number } {
  * - fixedOnDesktop: PC(901 이상)에서는 넘기지 않고 칸이 폭을 나눈다 (경기 띠). 721~900 은 2칸 + 스와이프.
  * - 점은 넘길 것이 있을 때만, 누르는 영역 44. 화살표는 arrows 일 때만(휴대폰은 스와이프).
  *   끝에서 화살표는 disabled 대신 aria-disabled — 초점이 사라지지 않게 (G5).
+ * - start: 넘기는 줄(휴대폰/태블릿)이 처음 보여 줄 칸 번호. 그 앞 칸은 왼쪽으로 넘기면 보인다 (경기 띠 = 다음 경기부터, D-111). PC 고정 칸에는 영향 없음.
  */
 export function SwipeRow({
   children,
@@ -30,6 +31,7 @@ export function SwipeRow({
   arrows = false,
   tone = "light",
   className,
+  start = 0,
 }: {
   children: ReactNode;
   label: string;
@@ -38,6 +40,7 @@ export function SwipeRow({
   arrows?: boolean;
   tone?: "light" | "dark";
   className?: string;
+  start?: number;
 }) {
   const items = Children.toArray(children);
   const ref = useRef<HTMLDivElement>(null);
@@ -63,6 +66,16 @@ export function SwipeRow({
       ro.disconnect();
     };
   }, [items.length]);
+
+  // 처음 그릴 때 start 칸이 맨 앞에 오게 바로(애니메이션 없이) 민다 — 넘기지 않는 PC 고정 칸은 그대로
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || start <= 0 || getComputedStyle(el).overflowX === "visible") return;
+    const cell = el.children[Math.min(start, el.children.length - 1)] as HTMLElement | undefined;
+    const first = el.children[0] as HTMLElement | undefined;
+    if (!cell || !first) return;
+    el.scrollLeft = Math.max(0, cell.offsetLeft - first.offsetLeft);
+  }, [start]);
 
   // 키보드 초점이 다 안 보이는 칸으로 가면 그 칸이 보이게 줄을 민다 (검토 #3, 마우스/터치 초점은 그대로)
   const onFocus = (e: FocusEvent<HTMLDivElement>) => {
