@@ -1,0 +1,383 @@
+/* 관리자 › 인사이트 (D-110) — 방문자 통계. 패널·표·버튼은 admin.module.css, 여기는 이 화면만. 토큰만 */
+
+/* 칸 사이 간격 — 칸은 div 로 감싸 '.panel + .panel' 여백과 겹치지 않는다 (page.tsx) */
+.stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.stack > * {
+  min-width: 0;
+}
+
+/* 기간 고르기 — 버튼 모양은 admin.module.css 의 button / buttonGhost */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.period {
+  margin-top: 10px;
+}
+
+.note {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--c-text-sub);
+}
+
+.head {
+  margin: -8px 0 12px;
+  font-size: 13px;
+  color: var(--c-text-sub);
+}
+
+.inlineLink {
+  color: var(--c-blue);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ── 요약 숫자 ── */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-s);
+}
+
+.tile > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text-sub);
+}
+
+.tile > strong {
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.delta {
+  font-size: 13px;
+  color: var(--c-text-sub);
+  overflow-wrap: anywhere;
+}
+
+.up {
+  font-weight: 700;
+  color: var(--c-blue);
+}
+
+.down {
+  font-weight: 700;
+  color: var(--c-loss);
+}
+
+.same {
+  font-weight: 700;
+}
+
+/* ── 날짜별/시간별 막대 (세로축 하나, 색 하나) ── */
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.chartTitle {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  /* 아래 날짜 글자 자리 */
+  padding-bottom: 20px;
+}
+
+.axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 140px;
+  margin: -7px 0;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-sub);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 맨 위 눈금선과 바닥선 — 가는 실선 */
+.bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 140px;
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* 막대 칸 — 칸 사이 2px 틈, 마우스를 올리면 title 로 값 */
+.slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 1px;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  height: var(--h);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--c-blue);
+}
+
+/* 모으기 전 날 — 옅은 바탕으로 0(빈 칸)과 구분, 칸 사이 틈은 남긴다 */
+.slotEmpty {
+  background: var(--c-bg-soft);
+  background-clip: content-box;
+}
+
+.slot:hover .bar {
+  background: var(--c-blue-hover);
+}
+
+/* 축 글자 — 칸 가운데, 맨 앞·맨 끝은 칸 끝에 맞춰 바깥으로 넘치지 않게 */
+.tick {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-sub);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tickStart {
+  left: 0;
+  transform: none;
+}
+
+.tickEnd {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* 숫자 표 (막대의 글 대신) */
+.details {
+  margin-top: 8px;
+}
+
+.details summary {
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-blue);
+  cursor: pointer;
+}
+
+.details[open] summary {
+  margin-bottom: 8px;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* admin.module.css 의 표 칸 정렬(왼쪽)보다 앞서게 */
+.details table th.num,
+.details table td.num {
+  text-align: right;
+}
+
+/* ── 순위 목록 = 클린(구분선만) + 비율 막대 ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* 칸마다 감싸 같은 줄 카드 높이를 맞춘다 */
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cell > * {
+  flex: 1;
+}
+
+.rank {
+  display: flex;
+  flex-direction: column;
+}
+
+.rank li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.rank li:first-child {
+  padding-top: 0;
+}
+
+.rank li + li {
+  border-top: 1px solid var(--c-line);
+}
+
+.rankRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rankName {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rankName strong {
+  font-size: 15px;
+}
+
+.rankName span {
+  font-size: 12px;
+  color: var(--c-text-sub);
+}
+
+.rankValue {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rankValue strong {
+  font-size: 15px;
+}
+
+.rankValue span {
+  min-width: 36px;
+  font-size: 13px;
+  color: var(--c-text-sub);
+  text-align: right;
+}
+
+/* 비율 막대 — 옅은 바탕 위 파랑, 끝은 둥글게 */
+.meter {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--c-bg-soft);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  width: var(--share);
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--c-blue);
+}
+
+/* ── 토큰 설정 안내 ── */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-left: 22px;
+  list-style: decimal;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.steps code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--c-bg-soft);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* ── 숫자를 읽을 때 ── */
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  color: var(--c-text-sub);
+}
+
+.sourceLink {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tile > strong {
+    font-size: 22px;
+  }
+
+  .axis,
+  .bars {
+    height: 120px;
+  }
+}

@@ -1,0 +1,73 @@
+/* 대시보드 › 자동 동기화 (D-103) — 줄 목록 = 클린(구분선만). 패널/버튼/배지는 admin.module.css, 색은 토큰만 */
+
+.lead {
+  margin-bottom: 12px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--c-line);
+}
+
+/* 한 줄: 이름/시각 | 버튼, 결과는 아래 한 줄 전체 */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 0;
+}
+
+.rows > li:first-child {
+  padding-top: 0;
+}
+
+.rows > li:last-child {
+  padding-bottom: 0;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.info strong {
+  font-size: 15px;
+}
+
+.meta {
+  font-size: 13px;
+  color: var(--c-text-sub);
+}
+
+.row button {
+  white-space: nowrap;
+}
+
+.row button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.result {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text-sub);
+  overflow-wrap: anywhere;
+}
+
+.ok {
+  color: var(--c-blue);
+}
+
+.fail {
+  color: var(--c-loss);
+}
