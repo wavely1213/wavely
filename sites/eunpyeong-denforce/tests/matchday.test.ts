@@ -44,9 +44,10 @@ const done = { status: "finished" as const, score: { us: 3, them: 2 } };
 test("규칙 1~5: 전날 23:59 / 당일 0:00 / 경기 중 / 끝남(FT 없음) / FT 올라옴 / 다음 날 0:00", () => {
   assert.equal(at([m()], "2026-11-20T23:59:59+09:00"), null); // 1
   assert.equal(at([m()], "2026-11-21T00:00:00+09:00"), "m1:matchday"); // 3
-  assert.equal(at([m()], "2026-11-21T15:30:00+09:00"), "m1:matchday");
+  assert.equal(at([m()], "2026-11-21T14:59:59+09:00"), "m1:matchday");
+  assert.equal(at([m()], "2026-11-21T15:00:00+09:00"), null); // 4 킥오프 + 1시간 (D-112)
   assert.equal(at([m(done)], "2026-11-21T16:00:00+09:00"), null); // 4 결과 입력
-  assert.equal(at([m()], "2026-11-21T18:00:00+09:00"), null); // 4 킥오프 + 4시간
+  assert.equal(at([m()], "2026-11-21T18:00:00+09:00"), null);
   assert.equal(at([m({ ...done, fulltimePoster: FT })], "2026-11-21T16:00:00+09:00"), "m1:fulltime"); // 2
   assert.equal(at([m({ ...done, fulltimePoster: FT })], "2026-11-21T23:59:59+09:00"), "m1:fulltime");
   assert.equal(at([m({ ...done, fulltimePoster: FT })], "2026-11-22T00:00:00+09:00"), null); // 5
@@ -80,10 +81,10 @@ test("오늘 하루 보지 않기: 종류별 키, 닫은 날 = 오늘이면 안 
   assert.equal(shouldShowPoster("2026-11-20", t("2026-11-21T00:00:30+09:00")), true);
 });
 
-test("msUntilPosterChange: 0시, 킥오프 + 4시간, 다음 날 0시", () => {
+test("msUntilPosterChange: 0시, 킥오프 + 1시간, 다음 날 0시", () => {
   const ws = posterWindows([m()]);
   assert.equal(msUntilPosterChange(ws, t("2026-11-20T23:00:00+09:00")), 3_600_000);
-  assert.equal(msUntilPosterChange(ws, t("2026-11-21T17:00:00+09:00")), 3_600_000);
+  assert.equal(msUntilPosterChange(ws, t("2026-11-21T14:00:00+09:00")), 3_600_000);
   assert.equal(msUntilPosterChange(ws, t("2026-11-21T23:00:00+09:00")), 3_600_000);
   assert.equal(msUntilPosterChange(ws, t("2026-11-22T01:00:00+09:00")), null);
 });
@@ -310,14 +311,14 @@ test("선발 라인업: 경기 날 올라오면 MATCH DAY 대신, 경기 날 0�
   assert.equal(a?.window.lineupPost, LU_POST);
 });
 
-test("선발 라인업: FULL TIME 이 먼저, 종료 입력/킥오프 + 4시간 뒤에는 내려간다", () => {
+test("선발 라인업: FULL TIME 이 먼저, 종료 입력/킥오프 + 1시간 뒤에는 내려간다 (D-112)", () => {
   assert.equal(at([r4({ fulltimePoster: FT })], "2026-12-05T15:00:00+09:00"), "r4:fulltime");
   assert.equal(at([r4({ ...done, fulltimePoster: FT })], "2026-12-05T16:00:00+09:00"), "r4:fulltime");
   assert.equal(at([r4(done)], "2026-12-05T16:00:00+09:00"), null);
-  assert.equal(at([r4()], "2026-12-05T17:59:59+09:00"), "r4:lineup");
-  assert.equal(at([r4()], "2026-12-05T18:00:00+09:00"), null);
-  // 경계는 그대로 (킥오프 + 4시간에 다시 잰다)
-  assert.equal(msUntilPosterChange(posterWindows([r4()]), t("2026-12-05T17:00:00+09:00")), 3_600_000);
+  assert.equal(at([r4()], "2026-12-05T14:59:59+09:00"), "r4:lineup");
+  assert.equal(at([r4()], "2026-12-05T15:00:00+09:00"), null);
+  // 경계는 그대로 (킥오프 + 1시간에 다시 잰다)
+  assert.equal(msUntilPosterChange(posterWindows([r4()]), t("2026-12-05T14:00:00+09:00")), 3_600_000);
 });
 
 test("선발 라인업: MATCH DAY 포스터 없이 라인업만 있어도 뜬다, hasPoster", () => {

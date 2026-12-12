@@ -326,6 +326,8 @@ export type MatchLite = {
   /** 매치데이 팝업 포스터를 누르면 갈 게시물 (D-096). 열이 없는 DB(마이그레이션 전)에서는 키 자체가 없다 */
   matchday_post_url?: string | null;
   fulltime_post_url?: string | null;
+  /** 매치데이 포스터 그림 — 드라이브가 없을 때 MATCH DAY 글 첫 그림으로 (D-112) */
+  matchday_poster_url?: string | null;
   /** NEXT MATCH 포스터와 게시물 (D-102). 마이그레이션 전 DB 에서는 키가 없다 */
   next_poster_url?: string | null;
   next_post_url?: string | null;
@@ -385,7 +387,7 @@ export type PostLink = { matchId: string; field: "matchday_post_url" | "fulltime
 /**
  * 매치데이 팝업 포스터를 누르면 갈 인스타 게시물 (D-096) — MATCH DAY 글은 같은 날 같은 상대 경기의 matchday_post_url,
  * 경기결과 글은 최근 7일 안 같은 상대 경기의 fulltime_post_url. 칸이 비어 있을 때만(관리자 값 우선).
- * 열이 없는 DB(키 없음)거나 글에서 상대를 못 읽으면 null. 포스터 그림은 드라이브가 맡는다(matchday-poster-sync).
+ * 열이 없는 DB(키 없음)거나 글에서 상대를 못 읽으면 null. 포스터 그림은 드라이브(matchday-poster-sync)가 먼저, 없으면 MATCH DAY 글 첫 그림(matchdayPosterTarget, D-112).
  */
 export function postLinkTarget(post: IgPost, type: IgPostType, matches: readonly MatchLite[]): PostLink | null {
   const url = `https://www.instagram.com/p/${post.code}/`;
@@ -410,6 +412,20 @@ export function postLinkTarget(post: IgPost, type: IgPostType, matches: readonly
   return { matchId: m.id, field, url };
 }
 
+
+/**
+ * MATCH DAY 글 첫 그림 → 그 경기의 매치데이 포스터 칸 (D-112) — 드라이브 폴더(matchday-poster-sync)에 포스터가 없을 때 대신 쓴다.
+ * 같은 서울 날짜 + 같은 상대 경기(postLinkTarget 과 같은 규칙), 칸이 비어 있고 넣었거나 관리자가 지운 기록(applied)이 없을 때만 그 경기 id.
+ * 드라이브가 먼저 넣었으면 그대로 둔다. 열이 없는 DB 면 null.
+ */
+export function matchdayPosterTarget(post: IgPost, matches: readonly MatchLite[], applied: ReadonlySet<string>): string | null {
+  const hint = parseMatchday(post.caption);
+  if (!hint.opponent) return null;
+  const date = kstDate(post.takenAt);
+  const m = matches.find((x) => kstDateTime(Date.parse(x.kickoff) / 1000).slice(0, 10) === date && sameTeam(x.opponent, hint.opponent!));
+  if (!m || !("matchday_poster_url" in m) || m.matchday_poster_url || applied.has(appliedNextKey(m.id, "matchday_poster_url"))) return null;
+  return m.id;
+}
 
 export type NextFields = "next_poster_url" | "next_post_url";
 export type LineupFields = "lineup_poster_url" | "lineup_post_url";

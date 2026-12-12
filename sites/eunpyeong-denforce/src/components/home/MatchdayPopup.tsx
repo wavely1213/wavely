@@ -22,7 +22,7 @@ function altOf(a: ActivePoster): string {
  * 운영 임시판(85e57d4, c97fbd3)과 같다: X 없이 아래 줄 [오늘 하루 보지 않기 | 닫기], 휴대폰 가운데 / 721 이상 오른쪽 아래 폭 360.
  * 포스터를 누르면 그 경기 인스타 게시물(새 창, 주소가 있을 때). 열 때 초점은 대화 상자 자체(버튼 테두리가 저절로 보이지 않게).
  * 종류(NEXT MATCH / MATCH DAY / 선발 라인업 / FULL TIME)마다 같은 틀에 이미지 한 장, 비율은 그림의 원래 비율. 시각은 브라우저에서 잰다(캐시 때문).
- * 경계(0시, 킥오프 + 4시간, 다음 날 0시)에 다시 재서 MATCH DAY → FULL TIME 으로 바뀐다. '오늘 하루 보지 않기'는 종류별.
+ * 경계(0시, 킥오프 + 1시간, 다음 날 0시)에 다시 재서 MATCH DAY → FULL TIME 으로 바뀐다. '오늘 하루 보지 않기'는 종류별.
  * 저장소(localStorage)가 막혀 있어도 동작한다(그때는 '오늘 하루 보지 않기'가 이번 열람에만 적용).
  */
 export function MatchdayPopup({ windows }: { windows: PosterWindow[] }) {

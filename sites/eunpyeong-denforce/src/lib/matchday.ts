@@ -3,7 +3,7 @@
 //   0) NEXT MATCH 포스터가 있으면 경기 전날 23:59:59 까지 NEXT (경기 날 창이 열린 경기가 없을 때만, 가장 가까운 앞 경기 하나)
 //   1) 경기 날 0:00 전 → MATCH DAY / 선발 라인업 / FULL TIME 없음
 //   2) FULL TIME 포스터 있음 → FULL TIME, 그날 23:59:59 까지
-//   3) 없고 경기가 안 끝남(종료 입력 전, 그리고 킥오프 + 4시간 전) → 선발 라인업(인스타 STARTING V)이 올라왔으면 그것, 아니면 MATCH DAY
+//   3) 없고 경기가 안 끝남(종료 입력 전, 그리고 킥오프 + 1시간 전 — D-112, 전에는 4시간) → 선발 라인업(인스타 STARTING V)이 올라왔으면 그것, 아니면 MATCH DAY
 //   4) 끝났는데 FULL TIME 아직 없음 → 없음
 //   5) 다음 날 0:00 → 없음
 // 화면은 미리 만들어 캐시하므로 '지금'은 브라우저에서 잰다(D-092 와 같음) — 서버는 창과 포스터만 넘긴다.
@@ -11,8 +11,8 @@ import type { Match } from "@/types";
 
 const KST_MS = 9 * 3600_000;
 const DAY_MS = 24 * 3600_000;
-/** 킥오프 뒤 이만큼 지나면 끝난 것으로 본다 (D-092 LIVE 창 끝과 같음) */
-export const MATCH_END_AFTER_MS = 4 * 3600_000;
+/** MATCH DAY / 선발 라인업 팝업은 킥오프 뒤 이만큼 지나면 내려간다 (D-112, 소유자 "경기시간 기준, 1시간 지나면 자동으로 내려가게". 전에는 4시간 = D-092 LIVE 창 끝) */
+export const MATCH_END_AFTER_MS = 1 * 3600_000;
 
 export type PosterKind = "next" | "matchday" | "lineup" | "fulltime";
 
@@ -22,7 +22,7 @@ export type PosterWindow = {
   start: number;
   /** 다음 날 서울 0시 */
   end: number;
-  /** 킥오프 + 4시간 */
+  /** 킥오프 + 1시간 (MATCH DAY / 선발 라인업이 내려가는 때, D-112) */
   matchEnd: number;
   finished: boolean;
   matchday: string | null;

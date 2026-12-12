@@ -14,6 +14,8 @@ import {
   planFarewell,
   planMatchday,
   postLinkTarget,
+  matchdayPosterTarget,
+  appliedNextKey,
   planWelcome,
   plainText,
   postingDraft,
@@ -347,6 +349,21 @@ test("postLinkTarget (D-096): MATCH DAY 글 → 같은 날 같은 상대 matchda
   void _b;
   assert.equal(postLinkTarget(p, "matchday", [noColumn]), null);
   assert.equal(postLinkTarget(p, "welcome", [lite()]), null);
+});
+
+test("matchdayPosterTarget (D-112): MATCH DAY 글 첫 그림 → 같은 날 같은 상대 경기의 빈 매치데이 포스터 칸, 기록 있으면/열 없으면 건너뜀", () => {
+  const lite = (over: Partial<MatchLite> = {}): MatchLite => ({ id: "m", kickoff: "2026-10-19T04:00:00Z", opponent: "전주시민 풋살구단", status: "scheduled", score_us: null, score_them: null, matchday_poster_url: null, ...over });
+  const p = post(MATCHDAY);
+  assert.equal(matchdayPosterTarget(p, [lite()], new Set()), "m");
+  // 드라이브가 먼저 넣었으면 그대로
+  assert.equal(matchdayPosterTarget(p, [lite({ matchday_poster_url: "https://x/drive.jpg" })], new Set()), null);
+  // 넣었거나 관리자가 지운 기록
+  assert.equal(matchdayPosterTarget(p, [lite()], new Set([appliedNextKey("m", "matchday_poster_url")])), null);
+  assert.equal(matchdayPosterTarget(p, [lite({ opponent: "화성FS" })], new Set()), null);
+  assert.equal(matchdayPosterTarget(p, [lite({ kickoff: "2026-10-20T04:00:00Z" })], new Set()), null);
+  const { matchday_poster_url: _c, ...noColumn } = lite();
+  void _c;
+  assert.equal(matchdayPosterTarget(p, [noColumn], new Set()), null);
 });
 
 const RESULT = "⚪15라운드 경기결과🔵\n\n서울은평덴포스 7 : 5 전주시민풋살구단\n\n백승하 전반 5, 후반 6, 14\n윤창욱 전반 11\n\n#서울은평덴포스";
