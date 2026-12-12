@@ -326,8 +326,9 @@ export type MatchLite = {
   /** 매치데이 팝업 포스터를 누르면 갈 게시물 (D-096). 열이 없는 DB(마이그레이션 전)에서는 키 자체가 없다 */
   matchday_post_url?: string | null;
   fulltime_post_url?: string | null;
-  /** 매치데이 포스터 그림 — 드라이브가 없을 때 MATCH DAY 글 첫 그림으로 (D-112) */
+  /** 매치데이 / FULL TIME 포스터 그림 — 드라이브가 없을 때 MATCH DAY / 경기결과 글 첫 그림으로 (D-112, D-113) */
   matchday_poster_url?: string | null;
+  fulltime_poster_url?: string | null;
   /** NEXT MATCH 포스터와 게시물 (D-102). 마이그레이션 전 DB 에서는 키가 없다 */
   next_poster_url?: string | null;
   next_post_url?: string | null;
@@ -400,16 +401,21 @@ export function postLinkTarget(post: IgPost, type: IgPostType, matches: readonly
     m = matches.find((x) => kstDateTime(Date.parse(x.kickoff) / 1000).slice(0, 10) === date && sameTeam(x.opponent, hint.opponent!));
     field = "matchday_post_url";
   } else if (type === "result") {
-    const r = parseResult(post.caption);
-    if (!r.opponent) return null;
-    const at = post.takenAt * 1000;
-    m = matches
-      .filter((x) => sameTeam(x.opponent, r.opponent!) && Date.parse(x.kickoff) <= at + 3_600_000 && Date.parse(x.kickoff) >= at - 7 * 86_400_000)
-      .sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff))[0];
+    m = resultMatch(post, matches);
     field = "fulltime_post_url";
   } else return null;
   if (!m || !(field in m) || m[field]) return null;
   return { matchId: m.id, field, url };
+}
+
+/** 경기결과 글의 경기 — 최근 7일 안(킥오프가 글보다 1시간 넘게 뒤가 아닌) 같은 상대 경기 중 가장 최근. 상대를 못 읽으면 undefined */
+function resultMatch(post: IgPost, matches: readonly MatchLite[]): MatchLite | undefined {
+  const r = parseResult(post.caption);
+  if (!r.opponent) return undefined;
+  const at = post.takenAt * 1000;
+  return matches
+    .filter((x) => sameTeam(x.opponent, r.opponent!) && Date.parse(x.kickoff) <= at + 3_600_000 && Date.parse(x.kickoff) >= at - 7 * 86_400_000)
+    .sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff))[0];
 }
 
 
@@ -423,8 +429,21 @@ export function matchdayPosterTarget(post: IgPost, matches: readonly MatchLite[]
   if (!hint.opponent) return null;
   const date = kstDate(post.takenAt);
   const m = matches.find((x) => kstDateTime(Date.parse(x.kickoff) / 1000).slice(0, 10) === date && sameTeam(x.opponent, hint.opponent!));
-  if (!m || !("matchday_poster_url" in m) || m.matchday_poster_url || applied.has(appliedNextKey(m.id, "matchday_poster_url"))) return null;
-  return m.id;
+  return emptyPosterField(m, "matchday_poster_url", applied) ? m!.id : null;
+}
+
+/**
+ * FULL TIME / 경기결과 글 첫 그림 → 그 경기의 FULL TIME 포스터 칸 (D-113) — 매치데이 포스터(D-112)와 같은 규칙.
+ * 경기는 postLinkTarget 결과 글과 같다(최근 7일 같은 상대). 팝업은 사이트가 경기 날 창(그날 자정까지)에서만 띄운다.
+ */
+export function fulltimePosterTarget(post: IgPost, matches: readonly MatchLite[], applied: ReadonlySet<string>): string | null {
+  const m = resultMatch(post, matches);
+  return emptyPosterField(m, "fulltime_poster_url", applied) ? m!.id : null;
+}
+
+/** 포스터 칸을 채워도 되는지 — 경기가 있고, 열이 있고(마이그레이션 뒤), 비어 있고, 넣었거나 관리자가 지운 기록이 없을 때 */
+function emptyPosterField(m: MatchLite | undefined, field: "matchday_poster_url" | "fulltime_poster_url", applied: ReadonlySet<string>): boolean {
+  return Boolean(m && field in m && !m[field] && !applied.has(appliedNextKey(m.id, field)));
 }
 
 export type NextFields = "next_poster_url" | "next_post_url";

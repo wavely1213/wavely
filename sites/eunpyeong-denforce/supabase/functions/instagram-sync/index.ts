@@ -14,6 +14,7 @@ import {
   parseWelcome,
   planFarewell,
   matchdayNews,
+  fulltimePosterTarget,
   matchdayPosterTarget,
   matchForPost,
   photoNews,
@@ -106,13 +107,13 @@ async function insertNews(db: Db, draft: NewsDraft, exists: () => PromiseLike<{ 
   return true;
 }
 
-/** NEXT MATCH / 선발 라인업 / 매치데이 포스터 칸의 넣은/지운 기록 (D-102, D-103, D-112) — 읽어 둔 경기(최근 60일부터)만 */
+/** NEXT MATCH / 선발 라인업 / 매치데이 / FULL TIME 포스터 칸의 넣은/지운 기록 (D-102, D-103, D-112, D-113) — 읽어 둔 경기(최근 60일부터)만 */
 async function nextApplied(db: Db, matches: MatchLite[]): Promise<Set<string>> {
   const ids = matches.map((m) => m.id);
   if (!ids.length) return new Set();
   const rows = await must(
-    db.from("matchday_poster_sync_applied").select("match_id, field").in("match_id", ids).in("field", ["next_poster_url", "next_post_url", "lineup_poster_url", "lineup_post_url", "matchday_poster_url"]),
-    "NEXT MATCH / 선발 라인업 / 매치데이 포스터 기록 읽기",
+    db.from("matchday_poster_sync_applied").select("match_id, field").in("match_id", ids).in("field", ["next_poster_url", "next_post_url", "lineup_poster_url", "lineup_post_url", "matchday_poster_url", "fulltime_poster_url"]),
+    "NEXT MATCH / 선발 라인업 / 매치데이 / FULL TIME 포스터 기록 읽기",
   );
   return new Set(((rows ?? []) as Array<{ match_id: string; field: string }>).map((r) => appliedNextKey(r.match_id, r.field)));
 }
@@ -239,21 +240,23 @@ async function apply(db: Db, post: IgPost, roster: RosterPlayer[], matches: Matc
     }
   }
 
-  // 매치데이 포스터 그림 (D-112): 드라이브 폴더에 MATCH-DAY 그림이 없으면 MATCH DAY 글 첫 그림을 그 경기 포스터 칸에(빈 칸, 기록 없을 때만).
+  // 매치데이 (D-112) / FULL TIME (D-113) 포스터 그림: 드라이브 폴더에 그 그림이 없으면 MATCH DAY / 경기결과 글 첫 그림을 그 경기 포스터 칸에(빈 칸, 기록 없을 때만).
   // 기록을 남겨 드라이브 동기화가 나중에 덮지 않고, 관리자가 지우면 다시 채우지 않는다
-  if (type === "matchday") {
-    const matchId = matchdayPosterTarget(post, matches, await nextApplied(db, matches));
+  if (type === "matchday" || type === "result") {
+    const field = type === "matchday" ? "matchday_poster_url" : "fulltime_poster_url";
+    const label = type === "matchday" ? "매치데이 포스터" : "FULL TIME 포스터";
+    const matchId = (type === "matchday" ? matchdayPosterTarget : fulltimePosterTarget)(post, matches, await nextApplied(db, matches));
     if (matchId) {
-      const url = await upload(db, `matchday/matchday-ig-${post.code}.jpg`, bytes);
-      const set = await must(db.from("matches").update({ matchday_poster_url: url }).eq("id", matchId).is("matchday_poster_url", null).select("id"), "매치데이 포스터 넣기");
+      const url = await upload(db, `matchday/${type === "matchday" ? "matchday" : "fulltime"}-ig-${post.code}.jpg`, bytes);
+      const set = await must(db.from("matches").update({ [field]: url }).eq("id", matchId).is(field, null).select("id"), `${label} 넣기`);
       if (set?.length) {
         const m = matches.find((x) => x.id === matchId);
-        if (m) m.matchday_poster_url = url;
+        if (m) m[field] = url;
         await must(
-          db.from("matchday_poster_sync_applied").upsert({ match_id: matchId, field: "matchday_poster_url", file_id: post.code, applied_at: new Date().toISOString() }, { onConflict: "match_id,field" }),
-          "매치데이 포스터 기록",
+          db.from("matchday_poster_sync_applied").upsert({ match_id: matchId, field, file_id: post.code, applied_at: new Date().toISOString() }, { onConflict: "match_id,field" }),
+          `${label} 기록`,
         );
-        out.actions.push("매치데이 포스터");
+        out.actions.push(label);
       }
     }
   }

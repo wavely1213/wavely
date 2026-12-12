@@ -14,6 +14,7 @@ import {
   planFarewell,
   planMatchday,
   postLinkTarget,
+  fulltimePosterTarget,
   matchdayPosterTarget,
   appliedNextKey,
   planWelcome,
@@ -372,5 +373,26 @@ test("postLinkTarget (D-096): 경기결과 글 → 최근 7일 같은 상대 ful
   const done: MatchLite = { id: "m", kickoff: "2026-10-19T04:00:00Z", opponent: "전주시민풋살구단", status: "finished", score_us: 7, score_them: 5, matchday_post_url: null, fulltime_post_url: null };
   assert.deepEqual(postLinkTarget(post(RESULT), "result", [done]), { matchId: "m", field: "fulltime_post_url", url: "https://www.instagram.com/p/DerArQ-TWEJ/" });
   assert.equal(postLinkTarget(post(RESULT), "result", [{ ...done, kickoff: "2026-10-01T04:00:00Z" }]), null);
+});
+
+test("fulltimePosterTarget (D-113): 경기결과 글 첫 그림 → 최근 7일 같은 상대 경기의 빈 FULL TIME 포스터 칸, 기록 있으면/열 없으면 건너뜀", () => {
+  const lite = (over: Partial<MatchLite> = {}): MatchLite => ({ id: "m", kickoff: "2026-10-19T04:00:00Z", opponent: "전주시민풋살구단", status: "scheduled", score_us: null, score_them: null, fulltime_poster_url: null, ...over });
+  const p = post(RESULT);
+  assert.equal(fulltimePosterTarget(p, [lite()], new Set()), "m");
+  // 이미 종료여도(연맹 결과가 먼저 들어와도) 그림은 넣는다
+  assert.equal(fulltimePosterTarget(p, [lite({ status: "finished", score_us: 7, score_them: 5 })], new Set()), "m");
+  // 드라이브가 먼저 넣었으면 그대로
+  assert.equal(fulltimePosterTarget(p, [lite({ fulltime_poster_url: "https://x/drive.jpg" })], new Set()), null);
+  // 넣었거나 관리자가 지운 기록
+  assert.equal(fulltimePosterTarget(p, [lite()], new Set([appliedNextKey("m", "fulltime_poster_url")])), null);
+  assert.equal(fulltimePosterTarget(p, [lite({ opponent: "화성FS" })], new Set()), null);
+  assert.equal(fulltimePosterTarget(p, [lite({ kickoff: "2026-10-01T04:00:00Z" })], new Set()), null);
+  // 같은 상대 두 경기면 가장 최근 것
+  assert.equal(fulltimePosterTarget(p, [lite({ id: "old", kickoff: "2026-10-14T04:00:00Z" }), lite()], new Set()), "m");
+  // 매치데이 글은 FULL TIME 칸에 넣지 않는다
+  assert.equal(fulltimePosterTarget(post(MATCHDAY), [lite()], new Set()), null);
+  const { fulltime_poster_url: _c, ...noColumn } = lite();
+  void _c;
+  assert.equal(fulltimePosterTarget(p, [noColumn], new Set()), null);
 });
 
