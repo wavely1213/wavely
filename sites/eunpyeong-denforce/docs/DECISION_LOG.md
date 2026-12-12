@@ -36,6 +36,7 @@
   - 사이트 팝업: MATCH DAY / 선발 라인업은 킥오프 + 1시간에 내려간다(`MATCH_END_AFTER_MS` 4h → 1h). FULL TIME 은 그대로(올라오면 그날 밤까지). 홈 경기 띠 '결과 집계 중'(킥오프 + 2시간, D-104)과 LIVE 창은 따로라 영향 없음.
 - **버린 대안**: 드라이브에 소유자가 직접 올리기만 — 매번 빠질 수 있다. / 경기 날 NEXT MATCH 포스터를 계속 띄우기 — 소유자가 고른 방식이 아님.
 - **영향/제약**: MATCH DAY 글이 경기 날 0시 전후에 올라오고, 인스타 동기화 주기(15분~1시간)만큼 늦을 수 있다(관리자 '지금 동기화'로 바로).
+- **배포/확인 (2026-12-12 11:45 KST)**: 사이트 9e25c68 운영 배포(dpl_J8NHkABu4Wp4pLZfqTwFLixwdX4Z, READY). instagram-sync v12 배포(verify_jwt false). 오늘 5R 강원FS MATCH DAY 글(Dg0AAxxThvx)을 다시 시도로 돌려(status error, attempts 1) 예약 실행 명령을 한 번 돌림 → `매치데이 포스터` 1건, matchday_poster_url = media/matchday/matchday-ig-Dg0AAxxThvx.jpg(200, image/jpeg), 기록(matchday_poster_sync_applied) 남음, 구단뉴스/포스팅 중복 없음. 운영 홈(휴대폰 390, PC 1280)에서 'MATCH DAY 포스터' 팝업 열림, 누르면 인스타 게시물, 브라우저 오류 없음(그림 받기는 막고 확인). 15:00 KST(킥오프 + 1시간)에 내려간다. 기록이 남아 나중에 드라이브에 MATCH-DAY 그림을 올려도 이 경기는 바꾸지 않는다(바꾸려면 관리자 › 경기에서 직접).
 
 ## D-111 | 2026-12-11 | 홈 경기 띠는 휴대폰에서 늘 '다음 경기' 칸부터
 - **상태**: 채택 (소유자 2026-12-11 홈 화면 캡처와 "경기당일에 지난경기가 메인으로 뜨는건 좀..." → 질문에 "항상 다음 경기부터"). **운영 배포 dab0024 (dpl_CNAYgAA78aZxUpJa4rj4eJuW9Uq4)** — 운영 확인(읽기만, 사진 막음): 휴대폰 390 과 태블릿 800 은 첫 칸이 다음 경기(지난 경기는 왼쪽), PC 1280 은 3칸 그대로, 브라우저 오류 없음.
